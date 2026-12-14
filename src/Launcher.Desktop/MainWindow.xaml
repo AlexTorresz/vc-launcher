@@ -130,150 +130,150 @@
         </Canvas>
       </Viewbox>
       <Image x:Name="Backdrop" Grid.RowSpan="2" Stretch="UniformToFill" Visibility="Collapsed" IsHitTestVisible="False"/>
+      <Grid x:Name="BackdropTransition" Grid.RowSpan="2" Background="{StaticResource SunsetBrush}" Opacity="0" IsHitTestVisible="False">
+        <Image x:Name="IncomingBackdrop" Stretch="UniformToFill"/>
+      </Grid>
       <Rectangle Grid.RowSpan="2" Fill="{StaticResource HeroLeftMaskBrush}" IsHitTestVisible="False"/>
       <Rectangle Grid.RowSpan="2" Fill="{StaticResource HeroBottomMaskBrush}" IsHitTestVisible="False"/>
 
       <ScrollViewer x:Name="HeroScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <Grid MinHeight="{Binding ViewportHeight, ElementName=HeroScroll}">
-      <Grid Margin="40,24,40,12">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <StackPanel>
-          <Grid HorizontalAlignment="Left">
-            <Image x:Name="Logo" Height="148" MaxWidth="230" Stretch="Uniform" Visibility="Collapsed" HorizontalAlignment="Left"
-                   AutomationProperties.Name="Grand Theft Auto VI"/>
-            <StackPanel x:Name="GameTitle">
-              <TextBlock Text="LEONIDA • VICE CITY" Foreground="{StaticResource AccentPrimaryBrush}" FontSize="11"
-                         FontWeight="Medium" Margin="0,0,0,6"/>
-              <TextBlock Text="Grand Theft Auto VI" FontFamily="{StaticResource DisplayFont}" FontSize="44" FontWeight="ExtraBold"/>
+        <Grid MinHeight="{Binding ViewportHeight, ElementName=HeroScroll}">
+          <Grid Margin="40,0,40,12">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="*"/>
+              <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center" Margin="0,20,0,24">
+              <Grid HorizontalAlignment="Left">
+                <Image x:Name="Logo" Height="218" MaxWidth="330" Stretch="Uniform" Visibility="Collapsed" HorizontalAlignment="Left"
+                       AutomationProperties.Name="Grand Theft Auto VI"/>
+                <StackPanel x:Name="GameTitle">
+                  <TextBlock Text="LEONIDA • VICE CITY" Foreground="{StaticResource AccentPrimaryBrush}" FontSize="11"
+                             FontWeight="Medium" Margin="0,0,0,6"/>
+                  <TextBlock Text="Grand Theft Auto VI" FontFamily="{StaticResource DisplayFont}" FontSize="44" FontWeight="ExtraBold"/>
+                </StackPanel>
+              </Grid>
+              <TextBlock x:Name="PlayTime" Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="0,5,0,0"
+                         Visibility="Collapsed"/>
+              <Button x:Name="Play" Style="{StaticResource PlayButton}" Click="PlayGame" Margin="0,18,0,0"
+                      IsEnabled="False" AutomationProperties.Name="Jogar" HorizontalAlignment="Left">
+                <StackPanel Orientation="Horizontal">
+                  <Path Data="M 0,0 L 0,16 L 14,8 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                        VerticalAlignment="Center" Margin="0,0,12,0"/>
+                  <TextBlock Text="Jogar"/>
+                </StackPanel>
+              </Button>
             </StackPanel>
-          </Grid>
-          <TextBlock x:Name="PlayTime" Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="0,5,0,0"
-                     Visibility="Collapsed"/>
-        </StackPanel>
-        <Grid Grid.Row="1" Margin="0,8" VerticalAlignment="Center">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" MinWidth="510" MaxWidth="900"/>
-            <ColumnDefinition Width="*"/>
-          </Grid.ColumnDefinitions>
-          <Border Background="{StaticResource MicaPanelBrush}" BorderBrush="{StaticResource BorderHairlineBrush}"
-                  BorderThickness="1" CornerRadius="8" Padding="12,9">
-            <StackPanel>
-              <DockPanel Margin="0,0,0,7">
-                <Button DockPanel.Dock="Right" Content="Abrir Newswire" Click="OpenNewswire" Height="28" Padding="10,0"/>
-                <TextBlock Text="Notícias da Rockstar" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-              </DockPanel>
-              <ItemsControl x:Name="NewsItems" Margin="0,0,-8,0">
-                <ItemsControl.ItemsPanel>
-                  <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate>
-                    <Button Tag="{Binding Article.Url}" Click="OpenArticle" Style="{StaticResource NewsCardButton}"
-                            Margin="0,0,8,0" AutomationProperties.Name="{Binding Article.Title}" ToolTip="{Binding Article.Title}">
-                      <Grid>
-                        <Grid.RowDefinitions>
-                          <RowDefinition Height="Auto"/>
-                          <RowDefinition Height="Auto" MinHeight="86"/>
-                        </Grid.RowDefinitions>
-                        <Viewbox Stretch="Uniform">
-                          <Grid Width="160" Height="90" Background="{StaticResource ElevatedSurfaceBrush}" ClipToBounds="True">
-                            <Image Source="{Binding Photo}" Stretch="UniformToFill"/>
-                          </Grid>
-                        </Viewbox>
-                        <StackPanel Grid.Row="1" Margin="9,8">
-                          <TextBlock Text="{Binding Article.Published, StringFormat=dd/MM/yyyy}" Style="{StaticResource MetaText}"/>
-                          <TextBlock Text="{Binding Article.Title}" TextWrapping="Wrap"
-                                     FontSize="13" LineHeight="18" Margin="0,4,0,0"/>
-                        </StackPanel>
-                      </Grid>
-                    </Button>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <TextBlock x:Name="NewsStatus" Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="0,4,0,0"
-                         AutomationProperties.LiveSetting="Polite"/>
-            </StackPanel>
-          </Border>
-        </Grid>
-        <Grid Grid.Row="2" SizeChanged="ArrangeProfileInformation">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="Auto"/>
-          </Grid.ColumnDefinitions>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-          </Grid.RowDefinitions>
-          <Border x:Name="ProfileInformation" Grid.ColumnSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                  Width="480" Margin="0,0,0,10" Padding="14,10" Background="{StaticResource MicaPanelBrush}"
-                  BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="8">
-            <StackPanel>
-              <TextBlock x:Name="ProfileSummary" FontSize="14" FontWeight="Medium" TextWrapping="Wrap"/>
-              <TextBlock x:Name="BackupMode" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-              <TextBlock x:Name="ExecutableStatus" Foreground="{StaticResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}"
-                         FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap"/>
-            </StackPanel>
-          </Border>
-          <WrapPanel x:Name="Actions" Grid.Row="1" VerticalAlignment="Bottom">
-            <Button x:Name="Play" Style="{StaticResource PlayButton}" Click="PlayGame" Margin="0,0,12,0"
-                    IsEnabled="False" AutomationProperties.Name="Jogar">
-              <StackPanel Orientation="Horizontal">
-                <Path Data="M 0,0 L 0,11 L 9,5.5 Z" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
-                      VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <TextBlock Text="Jogar"/>
+            <Grid Grid.Row="1" SizeChanged="ArrangeLowerPanels">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+              </Grid.RowDefinitions>
+              <StackPanel x:Name="NewsAndActions" Grid.ColumnSpan="2">
+                <Border x:Name="NewsPanel" MaxWidth="740" HorizontalAlignment="Left"
+                        Background="{StaticResource MicaPanelBrush}" BorderBrush="{StaticResource BorderHairlineBrush}"
+                        BorderThickness="1" CornerRadius="8" Padding="12,9">
+                  <StackPanel>
+                    <DockPanel Margin="0,0,0,7">
+                      <Button DockPanel.Dock="Right" Content="Abrir Newswire" Click="OpenNewswire" Height="28" Padding="10,0"/>
+                      <TextBlock Text="Notícias da Rockstar" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ItemsControl x:Name="NewsItems" Margin="0,0,-8,0">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Button Tag="{Binding Article.Url}" Click="OpenArticle" Style="{StaticResource NewsCardButton}"
+                                  Margin="0,0,8,0" AutomationProperties.Name="{Binding Article.Title}" ToolTip="{Binding Article.Title}">
+                            <Grid>
+                              <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto" MinHeight="86"/>
+                              </Grid.RowDefinitions>
+                              <Viewbox Stretch="Uniform">
+                                <Grid Width="160" Height="90" Background="{StaticResource ElevatedSurfaceBrush}" ClipToBounds="True">
+                                  <Image Source="{Binding Photo}" Stretch="UniformToFill"/>
+                                </Grid>
+                              </Viewbox>
+                              <StackPanel Grid.Row="1" Margin="9,8">
+                                <TextBlock Text="{Binding Article.Published, StringFormat=dd/MM/yyyy}" Style="{StaticResource MetaText}"/>
+                                <TextBlock Text="{Binding Article.Title}" TextWrapping="Wrap"
+                                           FontSize="13" LineHeight="18" Margin="0,4,0,0"/>
+                              </StackPanel>
+                            </Grid>
+                          </Button>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="NewsStatus" Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="0,4,0,0"
+                               AutomationProperties.LiveSetting="Polite"/>
+                  </StackPanel>
+                </Border>
+                <WrapPanel x:Name="SaveActions" Visibility="Collapsed" Margin="0,10,0,0">
+                  <WrapPanel.Resources>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                      <Setter Property="Height" Value="40"/><Setter Property="Margin" Value="0,3,8,3"/>
+                    </Style>
+                    <Style x:Key="ActionIcon" TargetType="Path">
+                      <Setter Property="Width" Value="14"/><Setter Property="Height" Value="14"/>
+                      <Setter Property="Stretch" Value="Uniform"/>
+                      <Setter Property="VerticalAlignment" Value="Center"/>
+                      <Setter Property="Stroke" Value="{StaticResource TextSecondaryBrush}"/>
+                      <Setter Property="StrokeThickness" Value="1.1"/>
+                      <Setter Property="StrokeLineJoin" Value="Round"/>
+                      <Setter Property="Margin" Value="0,0,8,0"/>
+                    </Style>
+                  </WrapPanel.Resources>
+                  <Button Click="CreateShortcut" AutomationProperties.Name="Criar atalho">
+                    <StackPanel Orientation="Horizontal">
+                      <Path Style="{StaticResource ActionIcon}" Data="M 10,6 H 6 A 2,2 0 0 0 4,8 V 18 A 2,2 0 0 0 6,20 H 16 A 2,2 0 0 0 18,18 V 14 M 14,4 H 20 V 10 M 20,4 L 10,14"/>
+                      <TextBlock Text="Criar atalho" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Click="Backup" AutomationProperties.Name="Fazer backup">
+                    <StackPanel Orientation="Horizontal">
+                      <Path Style="{StaticResource ActionIcon}" Data="M 7,16 A 4,4 0 0 1 6,8 A 5,5 0 1 1 16,6 A 5,5 0 0 1 17,16 M 15,13 L 12,10 L 9,13 M 12,10 V 22"/>
+                      <TextBlock Text="Fazer backup" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Click="Restore" AutomationProperties.Name="Restaurar backup">
+                    <StackPanel Orientation="Horizontal">
+                      <Path Style="{StaticResource ActionIcon}" Data="M 4,4 V 9 H 9 M 4,9 A 8,8 0 0 1 20,11 M 20,20 V 15 H 15 M 20,15 A 8,8 0 0 1 4,13"/>
+                      <TextBlock Text="Restaurar backup" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Click="OpenDriveFolder" AutomationProperties.Name="Abrir pasta do Drive">
+                    <StackPanel Orientation="Horizontal">
+                      <Path Style="{StaticResource ActionIcon}" Data="M 3,7 A 2,2 0 0 1 5,5 H 11 L 13,7 H 19 A 2,2 0 0 1 21,9 V 17 A 2,2 0 0 1 19,19 H 5 A 2,2 0 0 1 3,17 Z"/>
+                      <TextBlock Text="Abrir pasta do Drive" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Click="VerifyDownload" AutomationProperties.Name="Verificar cópia baixada">
+                    <StackPanel Orientation="Horizontal">
+                      <Path Style="{StaticResource ActionIcon}" Data="M 12,3 Q 8,6 4,6 Q 2,17 12,21 Q 22,17 20,6 Q 16,6 12,3 Z M 8,12 L 11,15 L 16,10"/>
+                      <TextBlock Text="Verificar cópia baixada" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                </WrapPanel>
               </StackPanel>
-            </Button>
-            <WrapPanel x:Name="SaveActions" Visibility="Collapsed" VerticalAlignment="Center">
-              <WrapPanel.Resources>
-                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                  <Setter Property="Height" Value="40"/><Setter Property="Margin" Value="0,3,8,3"/>
-                </Style>
-                <Style x:Key="ActionIcon" TargetType="Path">
-                  <Setter Property="Width" Value="14"/><Setter Property="Height" Value="14"/>
-                  <Setter Property="Stretch" Value="Uniform"/>
-                  <Setter Property="VerticalAlignment" Value="Center"/>
-                  <Setter Property="Stroke" Value="{StaticResource TextSecondaryBrush}"/>
-                  <Setter Property="StrokeThickness" Value="1.1"/>
-                  <Setter Property="StrokeLineJoin" Value="Round"/>
-                  <Setter Property="Margin" Value="0,0,8,0"/>
-                </Style>
-              </WrapPanel.Resources>
-              <Rectangle Width="1" Height="24" Fill="{StaticResource BorderHairlineBrush}" Margin="0,0,12,0"/>
-              <Button Click="CreateShortcut" AutomationProperties.Name="Criar atalho">
-                <StackPanel Orientation="Horizontal">
-                  <Path Style="{StaticResource ActionIcon}" Data="M 10,6 H 6 A 2,2 0 0 0 4,8 V 18 A 2,2 0 0 0 6,20 H 16 A 2,2 0 0 0 18,18 V 14 M 14,4 H 20 V 10 M 20,4 L 10,14"/>
-                  <TextBlock Text="Criar atalho" VerticalAlignment="Center"/>
+              <Border x:Name="ProfileInformation" Grid.Row="1" Grid.ColumnSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                      Width="480" Margin="0,10,0,0" Padding="14,10" Background="{StaticResource MicaPanelBrush}"
+                      BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="8">
+                <StackPanel>
+                  <TextBlock x:Name="ProfileSummary" FontSize="14" FontWeight="Medium" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="BackupMode" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                  <TextBlock x:Name="ExecutableStatus" Foreground="{StaticResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}"
+                             FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
-              </Button>
-              <Button Click="Backup" AutomationProperties.Name="Fazer backup">
-                <StackPanel Orientation="Horizontal">
-                  <Path Style="{StaticResource ActionIcon}" Data="M 7,16 A 4,4 0 0 1 6,8 A 5,5 0 1 1 16,6 A 5,5 0 0 1 17,16 M 15,13 L 12,10 L 9,13 M 12,10 V 22"/>
-                  <TextBlock Text="Fazer backup" VerticalAlignment="Center"/>
-                </StackPanel>
-              </Button>
-              <Button Click="Restore" AutomationProperties.Name="Restaurar backup">
-                <StackPanel Orientation="Horizontal">
-                  <Path Style="{StaticResource ActionIcon}" Data="M 4,4 V 9 H 9 M 4,9 A 8,8 0 0 1 20,11 M 20,20 V 15 H 15 M 20,15 A 8,8 0 0 1 4,13"/>
-                  <TextBlock Text="Restaurar backup" VerticalAlignment="Center"/>
-                </StackPanel>
-              </Button>
-              <Button Click="OpenDriveFolder" AutomationProperties.Name="Abrir pasta do Drive">
-                <StackPanel Orientation="Horizontal">
-                  <Path Style="{StaticResource ActionIcon}" Data="M 3,7 A 2,2 0 0 1 5,5 H 11 L 13,7 H 19 A 2,2 0 0 1 21,9 V 17 A 2,2 0 0 1 19,19 H 5 A 2,2 0 0 1 3,17 Z"/>
-                  <TextBlock Text="Abrir pasta do Drive" VerticalAlignment="Center"/>
-                </StackPanel>
-              </Button>
-              <Button Click="VerifyDownload" AutomationProperties.Name="Verificar cópia baixada">
-                <StackPanel Orientation="Horizontal">
-                  <Path Style="{StaticResource ActionIcon}" Data="M 12,3 Q 8,6 4,6 Q 2,17 12,21 Q 22,17 20,6 Q 16,6 12,3 Z M 8,12 L 11,15 L 16,10"/>
-                  <TextBlock Text="Verificar cópia baixada" VerticalAlignment="Center"/>
-                </StackPanel>
-              </Button>
-            </WrapPanel>
-          </WrapPanel>
+              </Border>
+            </Grid>
+          </Grid>
         </Grid>
-      </Grid>
-      </Grid>
       </ScrollViewer>
       <Border Grid.Row="1" Margin="40,0,40,12" Background="{StaticResource MicaPanelBrush}"
               BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="8" Padding="15,12">

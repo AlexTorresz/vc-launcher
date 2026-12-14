@@ -30,21 +30,42 @@
       </Grid>
       <Label Content="Foto de perfil" Target="{Binding ElementName=Avatars}" Margin="0,14,0,0"/>
       <Grid>
-        <ComboBox x:Name="Avatars" Height="60" Padding="10,0,26,0" MaxDropDownHeight="280"
-                SelectedValuePath="Number" TextSearch.TextPath="Label" AutomationProperties.Name="Foto de perfil">
-        <ComboBox.ItemContainerStyle>
-          <Style TargetType="ComboBoxItem">
-            <Setter Property="Padding" Value="8,4"/>
-            <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
-          </Style>
-        </ComboBox.ItemContainerStyle>
-        <ComboBox.ItemTemplate>
-          <DataTemplate>
-            <Ellipse Width="48" Height="48" HorizontalAlignment="Left">
-              <Ellipse.Fill><ImageBrush ImageSource="{Binding Photo}" Stretch="UniformToFill"/></Ellipse.Fill>
-            </Ellipse>
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
+        <ComboBox x:Name="Avatars" Height="90" Padding="10,0,26,0" MaxDropDownHeight="300"
+                  SelectedValuePath="Number" TextSearch.TextPath="Label" AutomationProperties.Name="Foto de perfil">
+          <ComboBox.ItemsPanel>
+            <ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate>
+          </ComboBox.ItemsPanel>
+          <ComboBox.ItemContainerStyle>
+            <Style TargetType="ComboBoxItem">
+              <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="ComboBoxItem">
+                    <Border x:Name="Tile" Margin="3" Padding="6" CornerRadius="8" Background="Transparent"
+                            BorderBrush="Transparent" BorderThickness="1">
+                      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                      <Trigger Property="IsHighlighted" Value="True">
+                        <Setter TargetName="Tile" Property="Background" Value="{StaticResource ElevatedSurfaceBrush}"/>
+                        <Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource BorderStrongBrush}"/>
+                      </Trigger>
+                      <Trigger Property="IsSelected" Value="True">
+                        <Setter TargetName="Tile" Property="BorderBrush" Value="{StaticResource AccentPrimaryBrush}"/>
+                      </Trigger>
+                    </ControlTemplate.Triggers>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+          </ComboBox.ItemContainerStyle>
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <Ellipse Width="76" Height="76" HorizontalAlignment="Left">
+                <Ellipse.Fill><ImageBrush ImageSource="{Binding Photo}" Stretch="UniformToFill"/></Ellipse.Fill>
+              </Ellipse>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
         </ComboBox>
         <TextBlock Text="Escolha uma foto" Foreground="{StaticResource TextSecondaryBrush}"
                    Margin="10,0,28,0" VerticalAlignment="Center" IsHitTestVisible="False">

@@ -32,6 +32,7 @@ public sealed class Store(string home, string? localRoot = null)
     private string SettingsFile => Path.Combine(Home, "config", "settings.json");
     public string Logs => Path.Combine(LocalRoot, "logs");
     public string Assets => Path.Combine(Home, "assets");
+    public string BackgroundAssets => Path.Combine(Assets, "backgrounds");
     public string ProfileAssets => Path.Combine(Assets, "profiles");
     public string LauncherIcon => Path.Combine(Assets, "icons", "launcher.ico");
     public string BackupFolder(Player player) => Path.Combine(LocalRoot, "backups", player.Id.ToString("N"));

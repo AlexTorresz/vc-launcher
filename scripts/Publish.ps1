@@ -28,7 +28,7 @@ try {
     foreach ($app in $applications.Keys) {
         Copy-Item -LiteralPath (Join-Path (Join-Path $stage $app) $applications[$app]) -Destination $target -Force
     }
-    foreach ($folder in @('assets/icons', 'assets/profiles', 'config')) {
+    foreach ($folder in @('assets/backgrounds', 'assets/icons', 'assets/profiles', 'config')) {
         New-Item -ItemType Directory -Force -Path (Join-Path $target $folder) | Out-Null
     }
     Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $target -Force

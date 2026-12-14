@@ -1,10 +1,10 @@
-# Estado da v1.4.2
+# Estado da v1.4.3
 
 - As configurações aceitam `Clancy Launcher.exe` e localizam o runtime automaticamente. Instalações incompletas recebem um aviso antes de jogar.
 - A janela maximizada respeita a área útil da tela. A barra de status permanece visível durante a rolagem e o resumo do perfil fica no canto inferior direito.
-- A Hero aceita uma logo vertical maior e um fundo local. O pacote de distribuição traz a pasta de imagens vazia.
-- O painel de notícias à esquerda exibe três cards com títulos em várias linhas e capas dos próprios artigos do Newswire. A última lista com suas imagens fica em cache.
-- O seletor de fotos na criação do perfil mostra apenas as imagens de `assets/profiles`, com 48 × 48. O launcher usa `pfp-1.png` por padrão e exibe a foto no seletor de perfis.
+- A tela principal aceita uma logo vertical maior e alterna os PNGs numerados de `assets/backgrounds` com transição suave. O pacote de distribuição traz as pastas de imagens vazias.
+- O botão Jogar tem fundo em gradiente, contorno e texto preto. O painel de notícias fica acima das ações de perfil, no canto inferior esquerdo, e mantém as capas e os títulos em cache.
+- O seletor de fotos na criação do perfil mostra as imagens de `assets/profiles` em três colunas, com 76 × 76. O launcher usa `pfp-1.png` por padrão e exibe a foto no seletor de perfis.
 - Um arquivo local em `assets/icons/launcher.ico` personaliza a janela e os atalhos de perfil.
 - A interface e os atalhos registram tempo de jogo por perfil. A contagem começa quando a janela do título hospedada pelo Clancy é detectada e termina com a saída do processo.
 - O Rich Presence é opcional e usa o Application ID configurado para comunicar com o Discord desktop.

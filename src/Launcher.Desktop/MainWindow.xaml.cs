@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using Launcher.Core;
 
@@ -60,13 +61,12 @@ public partial class MainWindow : Window
             Profiles.Focus();
         }
         catch (Exception ex) { SetStatus(ex.Message, "Erro"); }
+        _ = RotateBackgroundsAsync();
         _ = LoadNewsAsync();
     }
 
     private void LoadArtwork()
     {
-        LoadImage(Backdrop, "background.jpg", 1920);
-        SunsetArtwork.Visibility = Backdrop.Source is null ? Visibility.Visible : Visibility.Collapsed;
         LoadImage(Logo, "logo.png", 512);
         GameTitle.Visibility = Logo.Source is null ? Visibility.Visible : Visibility.Collapsed;
         Icon = LauncherArtwork.LoadIcon(store.LauncherIcon);
@@ -79,6 +79,65 @@ public partial class MainWindow : Window
     {
         control.Source = LauncherArtwork.LoadFile(Path.Combine(store.Assets, filename), width);
         control.Visibility = control.Source is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async Task RotateBackgroundsAsync()
+    {
+        var token = windowClosed.Token;
+        try
+        {
+            var first = await Task.Run(() => LauncherArtwork.LoadNextBackground(store.BackgroundAssets, null), token);
+            var image = first?.Image ??
+                await Task.Run(() => LauncherArtwork.LoadFile(Path.Combine(store.Assets, "background.jpg"), 1920), token);
+            token.ThrowIfCancellationRequested();
+            SetBackdrop(image);
+            var currentPath = first?.Path;
+
+            while (true)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(12), token);
+                var next = await Task.Run(() => LauncherArtwork.LoadNextBackground(store.BackgroundAssets, currentPath), token);
+                token.ThrowIfCancellationRequested();
+                if (next is not { } background)
+                    continue;
+
+                if (SystemParameters.ClientAreaAnimation)
+                    await FadeToBackgroundAsync(background.Image, token);
+                else
+                    SetBackdrop(background.Image);
+                currentPath = background.Path;
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    private void SetBackdrop(BitmapImage? image)
+    {
+        Backdrop.Source = image;
+        Backdrop.Visibility = image is null ? Visibility.Collapsed : Visibility.Visible;
+        SunsetArtwork.Visibility = image is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async Task FadeToBackgroundAsync(BitmapImage image, CancellationToken token)
+    {
+        IncomingBackdrop.Source = image;
+        var animation = new DoubleAnimation(0, 1, TimeSpan.FromSeconds(1.4))
+        {
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        animation.Completed += (_, _) => completed.TrySetResult();
+        BackdropTransition.BeginAnimation(OpacityProperty, animation);
+        try
+        {
+            await completed.Task.WaitAsync(token);
+            SetBackdrop(image);
+        }
+        finally
+        {
+            BackdropTransition.BeginAnimation(OpacityProperty, null);
+            IncomingBackdrop.Source = null;
+        }
     }
 
     private async Task LoadNewsAsync()
@@ -228,17 +287,17 @@ public partial class MainWindow : Window
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
-    private void ArrangeProfileInformation(object sender, SizeChangedEventArgs e)
+    private void ArrangeLowerPanels(object sender, SizeChangedEventArgs e)
     {
         if (!e.WidthChanged)
             return;
 
-        // Leave room for the action buttons before placing the profile panel alongside them.
-        var sideBySide = e.NewSize.Width >= 1380;
-        Grid.SetRow(Actions, sideBySide ? 0 : 1);
+        var sideBySide = e.NewSize.Width >= 1240;
+        Grid.SetColumnSpan(NewsAndActions, sideBySide ? 1 : 2);
+        Grid.SetRow(ProfileInformation, sideBySide ? 0 : 1);
         Grid.SetColumn(ProfileInformation, sideBySide ? 1 : 0);
         Grid.SetColumnSpan(ProfileInformation, sideBySide ? 1 : 2);
-        ProfileInformation.Margin = sideBySide ? new Thickness(16, 0, 0, 0) : new Thickness(0, 0, 0, 10);
+        ProfileInformation.Margin = sideBySide ? new Thickness(16, 0, 0, 0) : new Thickness(0, 10, 0, 0);
     }
 
     private void OnActivated(object? sender, EventArgs e)
@@ -255,7 +314,7 @@ public partial class MainWindow : Window
         var player = SelectedPlayer;
         var clancyExists = Clancy.FindRuntime(settings.Clancy) is not null;
         var gameExists = File.Exists(settings.Game);
-        Play.IsEnabled = player is not null && clancyExists && gameExists;
+        Play.IsEnabled = !busy && player is not null && clancyExists && gameExists;
         SaveActions.Visibility = player is null ? Visibility.Collapsed : Visibility.Visible;
         ProfileSummary.Text = player is null ? "Selecione um perfil para começar" :
             $"Perfil ativo: {player.Name} ({(player.UseExistingData && player.RestoredVersion is null ? "Saves originais" : "Saves próprios")})";
@@ -357,7 +416,9 @@ public partial class MainWindow : Window
     private void SetBusy(bool value, string? message = null)
     {
         busy = value;
-        Actions.IsEnabled = !value;
+        SaveActions.IsEnabled = !value;
+        if (value)
+            Play.IsEnabled = false;
         HeaderControls.IsEnabled = !value;
         OperationProgress.IsIndeterminate = value;
         OperationProgress.Visibility = value ? Visibility.Visible : Visibility.Collapsed;

@@ -53,6 +53,7 @@ public partial class SettingsWindow : Window
         try
         {
             Directory.CreateDirectory(store.ProfileAssets);
+            Directory.CreateDirectory(store.BackgroundAssets);
             Directory.CreateDirectory(Path.GetDirectoryName(store.LauncherIcon)!);
             Process.Start(new ProcessStartInfo(store.Assets) { UseShellExecute = true });
         }

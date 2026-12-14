@@ -1,4 +1,4 @@
-# GTA VI Launcher · v1.4.2
+# GTA VI Launcher · v1.4.3
 
 Launcher não oficial para Windows x64. Abra **GTA VI Launcher.exe** e selecione quem vai jogar no cabeçalho. Depois de selecionar um perfil, **Criar atalho** coloca um atalho com perfil fixo na Área de Trabalho. Os atalhos iniciam **GTA VI.exe** diretamente. Mantenha os dois executáveis na mesma pasta.
 
@@ -7,7 +7,7 @@ Launcher não oficial para Windows x64. Abra **GTA VI Launcher.exe** e selecione
 1. Em **Configurações**, selecione `Clancy Launcher.exe` e `game_scarlett_master.exe`. O launcher localiza o runtime `bin\clancy.exe` dentro do pacote do Clancy. Caminhos para `clancy.exe` de versões anteriores continuam válidos. Se o runtime estiver ausente, confira o **Status** na aba **Jogo** do Clancy ou extraia o pacote completo. Selecione o mesmo perfil de console que já usa no Clancy.
 2. Aponte **Pasta data do Clancy** para a pasta que contém `7952987A\saves`. Ao criar seu perfil, marque **Usar meus saves existentes do Clancy**. Confira o caminho se houver mais de uma instalação.
 3. Crie o segundo perfil sem marcar essa opção. Ele começa com saves próprios e, quando disponível, uma cópia de `settings.ini`. O cache permanece compartilhado e local.
-4. Em **Configurações → Abrir pasta de imagens**, coloque a logo vertical em `logo.png` (preferencialmente com transparência) e, se quiser, o fundo em `background.jpg` (1920×1080, 16:9). O título e o fundo integrados são usados quando os arquivos estiverem ausentes.
+4. Em **Configurações → Abrir pasta de imagens**, coloque a logo vertical em `logo.png` (preferencialmente com transparência). Para personalizar o fundo, coloque imagens como `background1.png`, `background2.png` e `background3.png` em `assets/backgrounds` (1920×1080, 16:9). Os fundos alternam em ordem numérica, com uma transição suave. Com uma imagem, o fundo fica fixo. Sem imagens válidas na pasta, o launcher usa `assets/background.jpg` ou o fundo integrado.
 5. Coloque as fotos disponíveis em `assets/profiles` com nomes como `pfp-1.png`, `pfp-2.png` e `pfp-3.png`. O launcher lista os arquivos válidos em ordem numérica em **Criar perfil**. A foto padrão é `pfp-1.png`, com um ícone de pessoa quando o arquivo estiver indisponível. O pacote mantém essas pastas vazias para que você adicione as suas imagens.
 6. Para personalizar o ícone da janela e dos atalhos, coloque um ICO em `assets/icons/launcher.ico`. Use **Criar atalho** novamente para atualizar um atalho existente.
 

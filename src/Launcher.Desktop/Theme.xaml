@@ -28,8 +28,15 @@
   <LinearGradientBrush x:Key="PlayBrush" StartPoint="0,0" EndPoint="1,1">
     <GradientStop Color="#E86A58" Offset="0"/><GradientStop Color="#D95848" Offset="1"/>
   </LinearGradientBrush>
+  <LinearGradientBrush x:Key="PlayButtonBrush" StartPoint="0,0" EndPoint="1,1">
+    <GradientStop Color="#AB96FF" Offset="0"/>
+    <GradientStop Color="#FF83B8" Offset="0.52"/>
+    <GradientStop Color="#FFB975" Offset="1"/>
+  </LinearGradientBrush>
   <LinearGradientBrush x:Key="PlayHoverBrush" StartPoint="0,0" EndPoint="1,1">
-    <GradientStop Color="#F07B6A" Offset="0"/><GradientStop Color="#E26353" Offset="1"/>
+    <GradientStop Color="#C1AEFF" Offset="0"/>
+    <GradientStop Color="#FF9EC9" Offset="0.52"/>
+    <GradientStop Color="#FFCA93" Offset="1"/>
   </LinearGradientBrush>
   <LinearGradientBrush x:Key="ProgressBrush" StartPoint="0,0" EndPoint="1,0">
     <GradientStop Color="#E86A58" Offset="0"/><GradientStop Color="#F0935B" Offset="1"/>
@@ -106,19 +113,42 @@
     </Style.Triggers>
   </Style>
   <Style x:Key="PlayButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-    <Setter Property="Height" Value="48"/>
+    <Setter Property="Height" Value="68"/>
+    <Setter Property="MinWidth" Value="248"/>
     <Setter Property="Padding" Value="32,0"/>
     <Setter Property="FontWeight" Value="Bold"/>
-    <Setter Property="FontSize" Value="14"/>
+    <Setter Property="FontSize" Value="22"/>
     <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
-    <Setter Property="Foreground" Value="White"/>
-    <Setter Property="Background" Value="{StaticResource PlayBrush}"/>
+    <Setter Property="Foreground" Value="Black"/>
+    <Setter Property="Background" Value="{StaticResource PlayButtonBrush}"/>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="Outline" BorderBrush="#14101B" BorderThickness="2" CornerRadius="7" Background="#14101B">
+            <Border x:Name="Rim" BorderBrush="#E8FFF2E8" BorderThickness="1" CornerRadius="5">
+              <Border BorderBrush="#99543459" BorderThickness="1" CornerRadius="4"
+                      Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+              </Border>
+            </Border>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="Outline" Property="BorderBrush" Value="{StaticResource AccentPrimaryBrush}"/>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Rim" Property="BorderBrush" Value="{StaticResource BorderStrongBrush}"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
     <Style.Triggers>
       <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{StaticResource PlayHoverBrush}"/></Trigger>
-      <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="{StaticResource AccentPrimaryBrush}"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="{StaticResource PlayButtonBrush}"/></Trigger>
       <Trigger Property="IsEnabled" Value="False">
         <Setter Property="Background" Value="{StaticResource DisabledSurfaceBrush}"/>
-        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}"/>
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
         <Setter Property="Opacity" Value="1"/>
       </Trigger>
     </Style.Triggers>
