@@ -12,6 +12,13 @@ if (args.Length > 0 && args[0] == "run")
     return;
 }
 
+if (args is ["--dry-run"])
+{
+    Console.WriteLine("CLANCY_DATA_DIR=synthetic-preview");
+    Console.WriteLine($"{Path.Combine(AppContext.BaseDirectory, "bin", Clancy.RuntimeName)} run synthetic --execute --console series-x");
+    return;
+}
+
 if (args.Length == 2 && args[0] == "--clancy-preview")
 {
     var installedStore = new Store(args[1]);
@@ -84,6 +91,18 @@ try
     Check(infoA.ArgumentList.SequenceEqual(new[] { "run", settings.Game, "--execute", "--console", "series-s" }) &&
         infoA.Environment["CLANCY_DATA_DIR"] != infoB.Environment["CLANCY_DATA_DIR"] &&
         infoA.Environment["CLANCY_CACHE_DIR"] == infoB.Environment["CLANCY_CACHE_DIR"], "Argumentos e isolamento");
+    var partial = Path.Combine(root, "clancy sem runtime");
+    Directory.CreateDirectory(partial);
+    var partialLauncher = Path.Combine(partial, Clancy.LauncherName);
+    File.WriteAllText(partialLauncher, "synthetic");
+    Check(Clancy.IsInstallSelection(partialLauncher) && Clancy.FindRuntime(partialLauncher) is null,
+        "Launcher oficial pode ser selecionado sem runtime");
+    Reject<FileNotFoundException>(() => clancy.StartInfo(settings with { Clancy = partialLauncher }, second),
+        "Instalação incompleta bloqueia a execução");
+    var adjacentRuntime = Path.Combine(partial, Clancy.RuntimeName);
+    File.WriteAllText(adjacentRuntime, "synthetic");
+    Check(Clancy.FindRuntime(partialLauncher) == adjacentRuntime &&
+        Clancy.FindRuntime(settings.Clancy) == settings.Clancy, "Runtime ao lado e configuração anterior permanecem válidos");
     Reject<InvalidDataException>(() => clancy.StartInfo(settings with { Cache = settings.ExistingData }, first), "Cache sobre saves");
     var previewTitle = Path.Combine(settings.ExistingData, Store.TitleId);
     Directory.CreateDirectory(previewTitle);
@@ -173,11 +192,23 @@ try
     Reject<InvalidDataException>(() => snapshots.Restore(restored, restored.Players[0], corrupt), "Validação SHA-256 na restauração");
 
     var fakeBin = Path.GetDirectoryName(settings.Clancy)!;
+    var fakePackage = Clancy.PackageRoot(settings.Clancy);
     foreach (var binary in Directory.EnumerateFiles(AppContext.BaseDirectory))
+    {
         File.Copy(binary, Path.Combine(fakeBin, Path.GetFileName(binary)), overwrite: true);
+        File.Copy(binary, Path.Combine(fakePackage, Path.GetFileName(binary)), overwrite: true);
+    }
     File.Copy(Path.Combine(fakeBin, "Launcher.Core.Tests.exe"), settings.Clancy, overwrite: true);
+    var officialLauncher = Path.Combine(fakePackage, Clancy.LauncherName);
+    File.Copy(Path.Combine(fakePackage, "Launcher.Core.Tests.exe"), officialLauncher);
     Environment.SetEnvironmentVariable("DOTNET_ROOT_X64", Path.GetFullPath(Path.Combine(
         System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..")));
+    var configuredLauncher = store.Load() with { Clancy = officialLauncher };
+    store.Save(configuredLauncher);
+    var launch = clancy.StartInfo(configuredLauncher, second);
+    Check(Clancy.FindRuntime(officialLauncher) == settings.Clancy && launch.FileName == settings.Clancy &&
+        launch.WorkingDirectory == fakePackage && Clancy.ReadDisplayOptions(officialLauncher)?.Console == "series-x",
+        "Launcher oficial localiza bin\\clancy.exe e consulta a prévia sem alterar a seleção salva");
     var session = await clancy.RunAsync(second.Id);
     Check(session.ExitCode == 0 && session.LocalBackup is not null && session.DriveCopies == 1 &&
         session.BackupError is null && session.DriveError is null &&

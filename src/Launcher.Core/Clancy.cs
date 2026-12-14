@@ -21,19 +21,41 @@ public sealed record SessionResult(int ExitCode, string? LocalBackup, int DriveC
 
 public sealed class Clancy(Store store)
 {
-    public static ClancyDisplayOptions? ReadDisplayOptions(string runtime)
+    public const string LauncherName = "Clancy Launcher.exe";
+    public const string RuntimeName = "clancy.exe";
+    public const string MissingRuntimeMessage = "O runtime do Clancy está ausente. Abra o Clancy Launcher, confira o Status na aba Jogo e, se necessário, extraia o pacote completo.";
+
+    public static bool IsInstallSelection(string? path) =>
+        !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path) && File.Exists(path) &&
+        (IsNamed(path, LauncherName) || IsNamed(path, RuntimeName));
+
+    public static string? FindRuntime(string selection)
     {
-        if (string.IsNullOrWhiteSpace(runtime))
+        if (!IsInstallSelection(selection))
             return null;
-        ValidateExecutable(runtime, "clancy.exe");
-        return ClancyPreview.Read(runtime)?.DisplayOptions;
+        var path = Path.GetFullPath(selection);
+        if (IsNamed(path, RuntimeName))
+            return path;
+        var root = PackageRoot(path);
+        var runtime = Path.Combine(root, "bin", RuntimeName);
+        if (File.Exists(runtime))
+            return runtime;
+        runtime = Path.Combine(root, RuntimeName);
+        return File.Exists(runtime) ? runtime : null;
+    }
+
+    public static ClancyDisplayOptions? ReadDisplayOptions(string selection)
+    {
+        if (string.IsNullOrWhiteSpace(selection))
+            return null;
+        var runtime = RequireRuntime(selection);
+        return ClancyPreview.Read(runtime, PackageRoot(selection))?.DisplayOptions;
     }
 
     public static string PackageRoot(string executable)
     {
-        var bin = Path.GetDirectoryName(Path.GetFullPath(executable))!;
-        return string.Equals(Path.GetFileName(bin), "bin", StringComparison.OrdinalIgnoreCase)
-            ? Path.GetDirectoryName(bin)! : bin;
+        var folder = Path.GetDirectoryName(Path.GetFullPath(executable))!;
+        return IsNamed(executable, RuntimeName) && IsNamed(folder, "bin") ? Path.GetDirectoryName(folder)! : folder;
     }
 
     public FileStream Acquire()
@@ -62,9 +84,8 @@ public sealed class Clancy(Store store)
     public ProcessStartInfo StartInfo(Settings settings, Player player)
         => InstalledSession(settings, player).Item1;
 
-    private ProcessStartInfo StartInfo(Settings settings, Player player, ClancyPreview? preview)
+    private ProcessStartInfo StartInfo(Settings settings, Player player, string runtime, string root, ClancyPreview? preview)
     {
-        ValidateExecutable(settings.Clancy, "clancy.exe");
         ValidateExecutable(settings.Game, "game_scarlett_master.exe");
         var data = store.ProfileData(settings, player);
         if (!Path.IsPathFullyQualified(settings.Cache))
@@ -77,9 +98,9 @@ public sealed class Clancy(Store store)
             settings.Players.Any(p => p.Id != player.Id && Store.Overlap(data, store.ProfileData(settings, p))))
             throw new InvalidDataException("As pastas de saves, jogo, cache e perfis devem ser independentes.");
 
-        var info = new ProcessStartInfo(settings.Clancy)
+        var info = new ProcessStartInfo(runtime)
         {
-            WorkingDirectory = PackageRoot(settings.Clancy),
+            WorkingDirectory = root,
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
@@ -179,10 +200,22 @@ public sealed class Clancy(Store store)
 
     private (ProcessStartInfo, ClancyPreview?) InstalledSession(Settings settings, Player player)
     {
-        ValidateExecutable(settings.Clancy, "clancy.exe");
-        var preview = ClancyPreview.Read(settings.Clancy);
-        return (StartInfo(settings, player, preview), preview);
+        var runtime = RequireRuntime(settings.Clancy);
+        var root = PackageRoot(settings.Clancy);
+        var preview = ClancyPreview.Read(runtime, root);
+        return (StartInfo(settings, player, runtime, root, preview), preview);
     }
+
+    private static string RequireRuntime(string selection)
+    {
+        if (FindRuntime(selection) is { } runtime)
+            return runtime;
+        throw new FileNotFoundException(IsInstallSelection(selection) ? MissingRuntimeMessage :
+            $"Selecione {LauncherName} em Configurações.");
+    }
+
+    private static bool IsNamed(string path, string name) =>
+        string.Equals(Path.GetFileName(path), name, StringComparison.OrdinalIgnoreCase);
 
     private static string SourceTitle(Settings settings) => Path.Combine(
         Path.IsPathFullyQualified(settings.ExistingData) ? settings.ExistingData : Path.Combine(PackageRoot(settings.Clancy), "data"),
@@ -192,7 +225,7 @@ public sealed class Clancy(Store store)
 
     private static void ValidateExecutable(string path, string name)
     {
-        if (!Path.IsPathFullyQualified(path) || !string.Equals(Path.GetFileName(path), name, StringComparison.OrdinalIgnoreCase) ||
+        if (!Path.IsPathFullyQualified(path) || !IsNamed(path, name) ||
             !File.Exists(path))
             throw new FileNotFoundException($"Selecione um arquivo válido: {name}.");
     }

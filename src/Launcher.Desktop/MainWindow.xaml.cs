@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private Settings settings = new();
     private bool busy;
     private int previewRequest;
+    private string? previewRuntime;
     private Player? SelectedPlayer => (Profiles.SelectedItem as ProfileChoice)?.Player;
 
     private sealed record ProfileChoice(Player Player, BitmapImage? Photo)
@@ -167,14 +168,19 @@ public partial class MainWindow : Window
 
     private void CloseWindow(object sender, RoutedEventArgs e) => SystemCommands.CloseWindow(this);
 
-    private void OnActivated(object? sender, EventArgs e) => RefreshActions();
+    private void OnActivated(object? sender, EventArgs e)
+    {
+        RefreshActions();
+        if (Clancy.FindRuntime(settings.Clancy) != previewRuntime)
+            _ = RefreshClancyPreview(settings);
+    }
 
     private void RefreshActions()
     {
         if (Play is null || SaveActions is null || ExecutableStatus is null || LastBackup is null || PlayTime is null)
             return;
         var player = SelectedPlayer;
-        var clancyExists = File.Exists(settings.Clancy);
+        var clancyExists = Clancy.FindRuntime(settings.Clancy) is not null;
         var gameExists = File.Exists(settings.Game);
         Play.IsEnabled = player is not null && clancyExists && gameExists;
         SaveActions.Visibility = player is null ? Visibility.Collapsed : Visibility.Visible;
@@ -183,7 +189,8 @@ public partial class MainWindow : Window
         BackupMode.Text = player is null ? "Modo de backup: aguardando seleção de perfil" :
             string.IsNullOrWhiteSpace(settings.DriveFolder) ? "Modo de backup: apenas local (ZIP)" :
                 "Modo de backup: local + Google Drive (SHA-256)";
-        ExecutableStatus.Text = $"clancy.exe: {(clancyExists ? "OK" : "ausente")}  •  game_scarlett_master.exe: {(gameExists ? "OK" : "ausente")}";
+        var clancyStatus = clancyExists ? "OK" : Clancy.IsInstallSelection(settings.Clancy) ? "runtime ausente" : "selecione o launcher";
+        ExecutableStatus.Text = $"Clancy: {clancyStatus}  •  game_scarlett_master.exe: {(gameExists ? "OK" : "ausente")}";
         ExecutableStatus.Foreground = (Brush)FindResource(clancyExists && gameExists ? "TextSecondaryBrush" : "StatusErrorBrush");
         RefreshPlayTime(player);
         try
@@ -226,11 +233,18 @@ public partial class MainWindow : Window
     private async Task RefreshClancyPreview(Settings config)
     {
         var request = ++previewRequest;
+        previewRuntime = Clancy.FindRuntime(config.Clancy);
         ClancyStatus.Text = "Clancy 1.8.4: consultando prévia…";
         ClancyParameters.Text = PreviewText.ConsoleName(config.Console);
-        if (!File.Exists(config.Clancy))
+        if (previewRuntime is null)
         {
-            ClancyStatus.Text = "Clancy 1.8.4: executável ausente";
+            if (Clancy.IsInstallSelection(config.Clancy))
+            {
+                ClancyStatus.Text = "Clancy 1.8.4: runtime ausente";
+                ClancyParameters.Text = Clancy.MissingRuntimeMessage;
+            }
+            else
+                ClancyStatus.Text = "Clancy 1.8.4: selecione o launcher";
             return;
         }
         try
@@ -417,7 +431,10 @@ public partial class MainWindow : Window
             var selected = SelectedPlayer?.Id;
             store.Save(updated);
             Refresh(updated, selected);
-            SetStatus("Configurações salvas.", "Concluído");
+            if (Clancy.FindRuntime(updated.Clancy) is null)
+                SetStatus($"Configurações salvas. {Clancy.MissingRuntimeMessage}");
+            else
+                SetStatus("Configurações salvas.", "Concluído");
         }
         catch (Exception ex) { SetStatus(ex.Message, "Erro"); }
     }

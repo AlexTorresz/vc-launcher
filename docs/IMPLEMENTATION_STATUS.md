@@ -1,5 +1,6 @@
-# Estado da v1.4.0
+# Estado da v1.4.1
 
+- As configurações aceitam `Clancy Launcher.exe` e localizam o runtime automaticamente. Instalações incompletas recebem um aviso antes de jogar.
 - A Hero aceita uma logo vertical e um fundo locais. O pacote de distribuição traz a pasta de imagens vazia.
 - O painel de notícias à esquerda exibe três cards com as capas dos próprios artigos do Newswire e guarda a última lista com suas imagens em cache.
 - A criação de perfil oferece as fotos numeradas em `assets/profiles`. O launcher usa `pfp-1.png` por padrão e exibe a foto no seletor de perfis.

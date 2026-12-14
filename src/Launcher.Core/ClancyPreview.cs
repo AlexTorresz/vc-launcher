@@ -19,10 +19,9 @@ internal sealed class ClancyPreview
         values.GetValueOrDefault("settings.ini")?.GetValueOrDefault(option) ??
         values.GetValueOrDefault("menu_style.ini")?.GetValueOrDefault(option);
 
-    public static ClancyPreview? Read(string runtime)
+    public static ClancyPreview? Read(string runtime, string root)
     {
-        var root = Clancy.PackageRoot(runtime);
-        var launcher = Path.Combine(root, "Clancy Launcher.exe");
+        var launcher = Path.Combine(root, Clancy.LauncherName);
         if (!File.Exists(launcher))
             return null;
 

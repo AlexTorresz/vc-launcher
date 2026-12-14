@@ -39,7 +39,13 @@ public partial class SettingsWindow : Window
         FallbackConsole.SelectedValue = settings.Console;
         ShareDiscord.IsChecked = settings.DiscordPresence;
         DiscordId.Text = settings.DiscordApplicationId;
-        ClancyPath.TextChanged += (_, _) => PreviewResult.Text = "";
+        ClancyPath.TextChanged += (_, _) =>
+        {
+            PreviewResult.Text = "";
+            RefreshRuntimeStatus();
+        };
+        Activated += (_, _) => RefreshRuntimeStatus();
+        RefreshRuntimeStatus();
     }
 
     private void OpenAssets(object sender, RoutedEventArgs e)
@@ -61,20 +67,39 @@ public partial class SettingsWindow : Window
     {
         var button = (Button)sender;
         var field = (TextBox)button.Tag;
-        var filename = field == ClancyPath ? "clancy.exe" :
-            field == GamePath ? "game_scarlett_master.exe" : null;
-        if (filename is null)
+        if (field == ClancyPath)
+        {
+            var dialog = new OpenFileDialog
+            {
+                Title = $"Selecionar {Clancy.LauncherName}",
+                Filter = $"Clancy Launcher|{Clancy.LauncherName}|Runtime do Clancy|{Clancy.RuntimeName}",
+                FilterIndex = string.Equals(Path.GetFileName(field.Text.Trim()), Clancy.RuntimeName,
+                    StringComparison.OrdinalIgnoreCase) ? 2 : 1
+            };
+            if (dialog.ShowDialog(this) == true)
+                field.Text = dialog.FileName;
+        }
+        else if (field == GamePath)
+        {
+            const string filename = "game_scarlett_master.exe";
+            var dialog = new OpenFileDialog { Filter = $"{filename}|{filename}", Title = $"Selecionar {filename}" };
+            if (dialog.ShowDialog(this) == true)
+                field.Text = dialog.FileName;
+        }
+        else
         {
             var dialog = new OpenFolderDialog { InitialDirectory = Directory.Exists(field.Text) ? field.Text : "" };
             if (dialog.ShowDialog(this) == true)
                 field.Text = dialog.FolderName;
         }
-        else
-        {
-            var dialog = new OpenFileDialog { Filter = $"{filename}|{filename}", Title = $"Selecionar {filename}" };
-            if (dialog.ShowDialog(this) == true)
-                field.Text = dialog.FileName;
-        }
+    }
+
+    private void RefreshRuntimeStatus()
+    {
+        var path = ClancyPath.Text.Trim();
+        ClancyRuntimeStatus.Text = Clancy.IsInstallSelection(path) && Clancy.FindRuntime(path) is null
+            ? Clancy.MissingRuntimeMessage : "";
+        ClancyRuntimeStatus.Visibility = ClancyRuntimeStatus.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async void ReadClancyPreview(object sender, RoutedEventArgs e)
@@ -103,8 +128,10 @@ public partial class SettingsWindow : Window
         {
             var clancy = ClancyPath.Text.Trim();
             var game = GamePath.Text.Trim();
-            if (!ValidExecutable(clancy, "clancy.exe") || !ValidExecutable(game, "game_scarlett_master.exe"))
-                throw new IOException("Selecione os dois executáveis pelos caminhos completos.");
+            if (!Clancy.IsInstallSelection(clancy))
+                throw new IOException($"Selecione {Clancy.LauncherName} pelo caminho completo.");
+            if (!ValidExecutable(game, "game_scarlett_master.exe"))
+                throw new IOException("Selecione game_scarlett_master.exe pelo caminho completo.");
 
             var root = Clancy.PackageRoot(clancy);
             var existing = ExistingPath.Text.Trim();

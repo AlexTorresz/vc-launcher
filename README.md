@@ -1,10 +1,10 @@
-# GTA VI Launcher · v1.4.0
+# GTA VI Launcher · v1.4.1
 
 Launcher não oficial para Windows x64. Abra **GTA VI Launcher.exe** e selecione quem vai jogar no cabeçalho. Depois de selecionar um perfil, **Criar atalho** coloca um atalho com perfil fixo na Área de Trabalho. Os atalhos iniciam **GTA VI.exe** diretamente. Mantenha os dois executáveis na mesma pasta.
 
 ## Configuração
 
-1. Selecione `clancy.exe`, normalmente em `bin`, e `game_scarlett_master.exe` em **Configurações**. Selecione o mesmo perfil de console que já usa no Clancy.
+1. Em **Configurações**, selecione `Clancy Launcher.exe` e `game_scarlett_master.exe`. O launcher localiza o runtime `bin\clancy.exe` dentro do pacote do Clancy. Caminhos para `clancy.exe` de versões anteriores continuam válidos. Se o runtime estiver ausente, confira o **Status** na aba **Jogo** do Clancy ou extraia o pacote completo. Selecione o mesmo perfil de console que já usa no Clancy.
 2. Aponte **Pasta data do Clancy** para a pasta que contém `7952987A\saves`. Ao criar seu perfil, marque **Usar meus saves existentes do Clancy**. Confira o caminho se houver mais de uma instalação.
 3. Crie o segundo perfil sem marcar essa opção. Ele começa com saves próprios e, quando disponível, uma cópia de `settings.ini`. O cache permanece compartilhado e local.
 4. Em **Configurações → Abrir pasta de imagens**, coloque a logo vertical em `logo.png` (preferencialmente com transparência) e, se quiser, o fundo em `background.jpg` (1920×1080, 16:9). O título e o fundo integrados são usados quando os arquivos estiverem ausentes.
