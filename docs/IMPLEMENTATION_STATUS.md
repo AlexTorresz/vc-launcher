@@ -1,0 +1,21 @@
+# Estado da v1.3.0
+
+- A Hero aceita uma logo horizontal e um fundo locais. O pacote de distribuição traz a pasta de imagens vazia.
+- A tela inicial consulta a página oficial de GTA VI para exibir os três cards do Newswire e guarda a última lista em cache.
+- A interface e os atalhos registram tempo de jogo por perfil. A contagem começa quando a janela do título hospedada pelo Clancy é detectada e termina com a saída do processo.
+- O Rich Presence é opcional e usa o Application ID configurado para comunicar com o Discord desktop.
+
+## Base da v1.1
+
+- O seletor de perfil fica no cabeçalho e começa sem seleção.
+- Cada sessão consulta a prévia do Clancy 1.8.4. Os parâmetros de exibição e renderização e o perfil de console seguem a prévia. O caminho de dados continua sob controle do perfil de jogador. Configurações adicionais dos arquivos do Clancy são importadas para os perfis gerenciados. Os arquivos do perfil original são lidos sem edição pelo launcher.
+
+- Seleção explícita de perfil a cada abertura, configuração local, atalhos individuais e executável direto com o mesmo serviço de execução.
+- Snapshots por perfil com arquivos do Clancy limitados a saves e storage. A primeira validação de um backup verifica cada arquivo pelo SHA-256.
+- Backups locais e perfis novos em LocalAppData, fora da pasta dos binários que pode ficar em OneDrive. Cópia para a pasta do Google Drive e comparação SHA-256.
+- O teste com saves sintéticos gravou o ZIP em Meu Drive pelo cliente de desktop e restaurou o conteúdo a partir da unidade do Drive. O SHA-256 retornado pelo servidor do Google coincidiu com o calculado localmente.
+- Restauração verificada em nova pasta. A configuração atômica muda o destino somente após a conclusão. Os dados anteriores permanecem no disco.
+- Personalização por imagem e logo externos. Sem integração de telemetria.
+- No perfil original, opções exclusivas dos arquivos de configuração, como VSync, dependem de estarem gravadas em disco pelo Clancy.
+- A janela WPF do executável publicado abriu no Windows. O teste de integração executou um processo simulado, validou o diretório do perfil e capturou o log.
+- Os testes de integração usaram dados sintéticos.

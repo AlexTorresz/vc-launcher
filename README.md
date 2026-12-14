@@ -1,0 +1,41 @@
+# GTA VI Launcher · v1.3.0
+
+Launcher não oficial para Windows x64. Abra **GTA VI Launcher.exe** e selecione quem vai jogar no cabeçalho. Depois de selecionar um perfil, **Criar atalho** coloca um atalho com perfil fixo na Área de Trabalho. Os atalhos iniciam **GTA VI.exe** diretamente. Mantenha os dois executáveis na mesma pasta.
+
+## Configuração
+
+1. Selecione `clancy.exe`, normalmente em `bin`, e `game_scarlett_master.exe` em **Configurações**. Selecione o mesmo perfil de console que já usa no Clancy.
+2. Aponte **Pasta data do Clancy** para a pasta que contém `7952987A\saves`. Ao criar seu perfil, marque **Usar meus saves existentes do Clancy**. Confira o caminho se houver mais de uma instalação.
+3. Crie o segundo perfil sem marcar essa opção. Ele começa com saves próprios e, quando disponível, uma cópia de `settings.ini`. O cache permanece compartilhado e local.
+4. Em **Configurações → Abrir pasta de imagens**, coloque `logo.png` (logo horizontal, de preferência com transparência) e, se quiser, `background.jpg` (1920×1080, 16:9). A interface usa o título e o fundo integrados enquanto esses arquivos estiverem ausentes. O pacote é distribuído com a pasta de imagens vazia.
+
+O launcher consulta a prévia `--dry-run` do Clancy 1.8.4 a cada sessão para importar as opções de execução, incluindo console, resolução, tela cheia, FSR e XeSS. O perfil escolhido continua definindo a pasta de saves. Guarde os ajustes no seu launcher do Clancy antes de jogar. Ajustes sem equivalente por variável de ambiente no perfil que usa a pasta original, como VSync, vêm do arquivo de opções já gravado pelo próprio Clancy. Ajustes de driver e preparação de dependências são feitos no Clancy.
+
+## Tempo de jogo, Discord e notícias
+
+- O perfil mostra o total de jogo, a duração da última sessão e o horário em que ela terminou. O tempo é contado desde a detecção da janela do jogo hospedada pelo Clancy até a saída do processo. Sessões pela interface e pelo atalho usam o mesmo histórico, armazenado em `%LOCALAPPDATA%\GTA VI Launcher\play-history`.
+- Para ativar o **Rich Presence**, crie uma aplicação no [Discord Developer Portal](https://discord.com/developers/applications), copie o **Application ID**, cole em **Configurações** e marque **Mostrar atividade no Discord**. Com o Discord desktop aberto, a atividade mostra o tempo decorrido. O nome do perfil fica privado.
+- A página oficial de GTA VI fornece os títulos, datas e links dos três cards de notícias. O launcher usa os últimos cards salvos quando a página está indisponível. O botão **Abrir Newswire** leva à lista oficial de GTA VI.
+
+## Backup no Google Drive
+
+Escolha em **Configurações** uma pasta do **Meu Drive** gerenciada pelo Drive para computador. O modo espelhado permite gravar o backup com o PC offline. No modo streaming, o Drive para computador precisa estar disponível para gravar na unidade virtual.
+
+- Os dois executáveis fazem backup de `saves` e `storage` antes de abrir o jogo e após seu encerramento. Uma sessão sem alterações reutiliza o backup mais recente.
+- Perfis novos, ZIPs locais e logs ficam em `%LOCALAPPDATA%\GTA VI Launcher`. Assim, a pasta dos executáveis pode ficar no OneDrive sem sincronizar os saves ativos. O launcher copia o ZIP para `GTA VI Saves\ID-do-perfil` no destino escolhido e confere o SHA-256 da cópia. Se o destino estiver inacessível, **Fazer backup** tenta enviar novamente os arquivos locais.
+- A confirmação de gravação na pasta do Drive é local. Para testar o ciclo completo, aguarde o upload, abra [Google Drive](https://drive.google.com/), baixe o mesmo ZIP pelo navegador para Downloads e escolha **Verificar cópia baixada**. Use o nome original do arquivo.
+- Para recuperar um ZIP, selecione seu perfil e **Restaurar backup**. O launcher valida o perfil, o conteúdo e o SHA-256 de cada arquivo. A restauração só passa a ser usada depois de gravar todos os arquivos em uma pasta nova. Os dados anteriores permanecem na pasta original. Guarde também `config\settings.json` em local privado, pois ele contém os IDs usados para associar os backups.
+
+Os perfis separam o progresso dentro da mesma conta do Windows. Quem tem acesso à conta também tem acesso às pastas e aos backups. Os arquivos do Drive seguem as permissões da pasta escolhida. A V1 mantém o histórico local sem exclusão automática.
+
+## Compilar e testar
+
+Com o SDK do .NET 10.
+
+```powershell
+dotnet build
+dotnet run --project tests/Launcher.Core.Tests
+.\scripts\Publish.ps1
+```
+
+O script gera os executáveis portáteis em `dist`. Referências: [Clancy 1.8.4](https://github.com/ka1qux/clancy-larp/blob/v1.8.4/docs/environment-variables.md), [streaming e espelhamento do Drive](https://support.google.com/drive/answer/13401938?hl=pt-BR).

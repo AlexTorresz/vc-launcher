@@ -1,0 +1,199 @@
+using System.Diagnostics;
+
+namespace Launcher.Core;
+
+public sealed record ClancyDisplayOptions(string Console, string? Resolution, string? DisplayMode, string? Upscaler);
+
+public sealed record SessionResult(int ExitCode, string? LocalBackup, int DriveCopies, string? BackupError, string? DriveError)
+{
+    public string? HistoryError { get; init; }
+
+    public string Summary => string.Join(" · ", new[]
+    {
+        ExitCode == 0 ? "Sessão encerrada" : $"Clancy encerrou com código {ExitCode}. Consulte os logs.",
+        HistoryError is null ? null : $"Histórico: {HistoryError}",
+        BackupError is not null ? $"Falha no backup: {BackupError}" :
+            LocalBackup is null ? "Sem arquivos de save para copiar" : "Backup local verificado",
+        DriveError is not null ? $"Drive: {DriveError}" :
+            DriveCopies > 0 ? "Cópias no destino do Drive verificadas no PC. Confirme o upload no Drive web." : null
+    }.OfType<string>());
+}
+
+public sealed class Clancy(Store store)
+{
+    public static ClancyDisplayOptions? ReadDisplayOptions(string runtime)
+    {
+        if (string.IsNullOrWhiteSpace(runtime))
+            return null;
+        ValidateExecutable(runtime, "clancy.exe");
+        return ClancyPreview.Read(runtime)?.DisplayOptions;
+    }
+
+    public static string PackageRoot(string executable)
+    {
+        var bin = Path.GetDirectoryName(Path.GetFullPath(executable))!;
+        return string.Equals(Path.GetFileName(bin), "bin", StringComparison.OrdinalIgnoreCase)
+            ? Path.GetDirectoryName(bin)! : bin;
+    }
+
+    public FileStream Acquire()
+    {
+        var directory = store.LocalRoot;
+        Store.RejectLinks(directory);
+        Directory.CreateDirectory(directory);
+        FileStream lease;
+        try { lease = File.Open(Path.Combine(directory, "operation.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+        catch (IOException ex) { throw new IOException("O launcher já está executando o jogo ou gerenciando dados.", ex); }
+        try
+        {
+            foreach (var name in new[] { "clancy", "game_scarlett_master" })
+            {
+                var processes = Process.GetProcessesByName(name);
+                foreach (var process in processes)
+                    process.Dispose();
+                if (processes.Length > 0)
+                    throw new IOException("Feche o jogo e o processo clancy.exe antes de continuar.");
+            }
+            return lease;
+        }
+        catch { lease.Dispose(); throw; }
+    }
+
+    public ProcessStartInfo StartInfo(Settings settings, Player player)
+        => InstalledSession(settings, player).Item1;
+
+    private ProcessStartInfo StartInfo(Settings settings, Player player, ClancyPreview? preview)
+    {
+        ValidateExecutable(settings.Clancy, "clancy.exe");
+        ValidateExecutable(settings.Game, "game_scarlett_master.exe");
+        var data = store.ProfileData(settings, player);
+        if (!Path.IsPathFullyQualified(settings.Cache))
+            throw new InvalidDataException("Selecione a pasta local de cache do Clancy.");
+        var cache = Path.GetFullPath(settings.Cache);
+        Store.RejectLinks(data);
+        Store.RejectLinks(cache);
+        var gameFolder = Path.GetDirectoryName(settings.Game)!;
+        if (Store.Overlap(data, cache) || Store.Overlap(data, gameFolder) || Store.Overlap(cache, gameFolder) ||
+            settings.Players.Any(p => p.Id != player.Id && Store.Overlap(data, store.ProfileData(settings, p))))
+            throw new InvalidDataException("As pastas de saves, jogo, cache e perfis devem ser independentes.");
+
+        var info = new ProcessStartInfo(settings.Clancy)
+        {
+            WorkingDirectory = PackageRoot(settings.Clancy),
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        foreach (var arg in new[] { "run", settings.Game, "--execute", "--console", settings.Console })
+            info.ArgumentList.Add(arg);
+        foreach (var key in info.Environment.Keys.Where(key => key.StartsWith("CLANCY_", StringComparison.OrdinalIgnoreCase)).ToArray())
+            info.Environment.Remove(key);
+        info.Environment["CLANCY_GAME_DIR"] = gameFolder;
+        info.Environment["CLANCY_DATA_DIR"] = data;
+        info.Environment["CLANCY_CACHE_DIR"] = cache;
+        info.Environment["CLANCY_DISPLAY_SIZE"] = "host";
+        if (preview is not null)
+            preview.Apply(info, SourceTitle(settings), IsOriginal(player));
+        return info;
+    }
+
+    public async Task<SessionResult> RunAsync(Guid playerId)
+    {
+        using var lease = Acquire();
+        var settings = store.Load();
+        var player = settings.Players.SingleOrDefault(p => p.Id == playerId)
+            ?? throw new InvalidOperationException("O perfil deste atalho não existe. Crie o atalho novamente no launcher.");
+        var (info, preview) = InstalledSession(settings, player);
+        var data = info.Environment["CLANCY_DATA_DIR"]!;
+        if (player.UseExistingData && player.RestoredVersion is null &&
+            !Directory.Exists(Path.Combine(data, Store.TitleId, "saves")))
+            throw new IOException("A pasta original de saves está indisponível. Confira o caminho antes de iniciar o jogo.");
+        Directory.CreateDirectory(data);
+        Directory.CreateDirectory(info.Environment["CLANCY_CACHE_DIR"]!);
+        var backups = new Snapshots(store);
+        backups.Create(settings, player);
+        if (!IsOriginal(player))
+            preview?.PrepareProfile(SourceTitle(settings), Path.Combine(data, Store.TitleId));
+
+        Store.RejectLinks(store.Logs);
+        Directory.CreateDirectory(store.Logs);
+        var log = Path.Combine(store.Logs, $"{DateTime.UtcNow:yyyyMMdd-HHmmssfff}-{player.Id:N}");
+        using var output = File.Open(log + ".out.log", FileMode.CreateNew);
+        using var errors = File.Open(log + ".err.log", FileMode.CreateNew);
+        using var process = Process.Start(info) ?? throw new IOException("Falha ao iniciar o Clancy.");
+        var stdout = process.StandardOutput.BaseStream.CopyToAsync(output);
+        var stderr = process.StandardError.BaseStream.CopyToAsync(errors);
+        var gameExit = process.WaitForExitAsync();
+        var session = await TrackPlayAsync(process, gameExit, settings);
+        string? historyError = null;
+        if (session is not null)
+        {
+            try { new PlayHistory(store).Record(player.Id, session); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                historyError = ex.Message;
+            }
+        }
+
+        string? backup = null;
+        string? backupError = null;
+        string? driveError = null;
+        var copies = 0;
+        try { backup = backups.Create(settings, player); }
+        catch (Exception ex) { backupError = ex.Message; }
+        try { copies = backups.Export(settings, player); }
+        catch (Exception ex) { driveError = ex.Message; }
+        await Task.WhenAll(stdout, stderr);
+        return new(process.ExitCode, backup, copies, backupError, driveError) { HistoryError = historyError };
+    }
+
+    private static async Task<PlaySession?> TrackPlayAsync(Process process, Task gameExit, Settings settings)
+    {
+        // Clancy runs the title inside its own process. The visible window separates play from early startup failures.
+        while (!gameExit.IsCompleted)
+        {
+            process.Refresh();
+            if (process.MainWindowHandle != IntPtr.Zero)
+            {
+                var startedAt = DateTimeOffset.UtcNow;
+                var timer = Stopwatch.StartNew();
+                using var stopPresence = new CancellationTokenSource();
+                var presence = settings.DiscordPresence && DiscordPresence.IsValidId(settings.DiscordApplicationId)
+                    ? DiscordPresence.RunAsync(settings.DiscordApplicationId, startedAt, stopPresence.Token)
+                    : Task.CompletedTask;
+                try { await gameExit; }
+                finally
+                {
+                    timer.Stop();
+                    await stopPresence.CancelAsync();
+                    await presence;
+                }
+                return new(startedAt, timer.Elapsed);
+            }
+            await Task.WhenAny(gameExit, Task.Delay(250));
+        }
+        await gameExit;
+        return null;
+    }
+
+    private (ProcessStartInfo, ClancyPreview?) InstalledSession(Settings settings, Player player)
+    {
+        ValidateExecutable(settings.Clancy, "clancy.exe");
+        var preview = ClancyPreview.Read(settings.Clancy);
+        return (StartInfo(settings, player, preview), preview);
+    }
+
+    private static string SourceTitle(Settings settings) => Path.Combine(
+        Path.IsPathFullyQualified(settings.ExistingData) ? settings.ExistingData : Path.Combine(PackageRoot(settings.Clancy), "data"),
+        Store.TitleId);
+
+    private static bool IsOriginal(Player player) => player.UseExistingData && player.RestoredVersion is null;
+
+    private static void ValidateExecutable(string path, string name)
+    {
+        if (!Path.IsPathFullyQualified(path) || !string.Equals(Path.GetFileName(path), name, StringComparison.OrdinalIgnoreCase) ||
+            !File.Exists(path))
+            throw new FileNotFoundException($"Selecione um arquivo válido: {name}.");
+    }
+}

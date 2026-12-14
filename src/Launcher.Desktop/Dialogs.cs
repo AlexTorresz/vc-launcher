@@ -1,0 +1,167 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using Launcher.Core;
+using Microsoft.Win32;
+
+namespace Launcher.Desktop;
+
+internal static class PreviewText
+{
+    public static string ConsoleName(string console) => console == "series-x" ? "Series X" : "Series S";
+
+    public static string Parameters(ClancyDisplayOptions options) => string.Join(" • ", new[]
+    {
+        ConsoleName(options.Console), options.Resolution, options.DisplayMode, options.Upscaler
+    }.Where(value => !string.IsNullOrWhiteSpace(value) &&
+        !string.Equals(value, "default", StringComparison.OrdinalIgnoreCase)));
+}
+
+public partial class SettingsWindow : Window
+{
+    private readonly Settings settings;
+    private readonly string assets;
+
+    public Settings? Result { get; private set; }
+
+    public SettingsWindow(Settings settings, string assets)
+    {
+        InitializeComponent();
+        this.settings = settings;
+        this.assets = assets;
+        MaxHeight = Math.Min(MaxHeight, SystemParameters.WorkArea.Height);
+        ClancyPath.Text = settings.Clancy;
+        GamePath.Text = settings.Game;
+        ExistingPath.Text = settings.ExistingData;
+        CachePath.Text = settings.Cache;
+        DrivePath.Text = settings.DriveFolder;
+        FallbackConsole.SelectedValue = settings.Console;
+        ShareDiscord.IsChecked = settings.DiscordPresence;
+        DiscordId.Text = settings.DiscordApplicationId;
+        ClancyPath.TextChanged += (_, _) => PreviewResult.Text = "";
+    }
+
+    private void OpenAssets(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Directory.CreateDirectory(assets);
+            Process.Start(new ProcessStartInfo(assets) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Error.Text = ex.Message;
+            Error.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void Browse(object sender, RoutedEventArgs e)
+    {
+        var button = (Button)sender;
+        var field = (TextBox)button.Tag;
+        var filename = field == ClancyPath ? "clancy.exe" :
+            field == GamePath ? "game_scarlett_master.exe" : null;
+        if (filename is null)
+        {
+            var dialog = new OpenFolderDialog { InitialDirectory = Directory.Exists(field.Text) ? field.Text : "" };
+            if (dialog.ShowDialog(this) == true)
+                field.Text = dialog.FolderName;
+        }
+        else
+        {
+            var dialog = new OpenFileDialog { Filter = $"{filename}|{filename}", Title = $"Selecionar {filename}" };
+            if (dialog.ShowDialog(this) == true)
+                field.Text = dialog.FileName;
+        }
+    }
+
+    private async void ReadClancyPreview(object sender, RoutedEventArgs e)
+    {
+        var path = ClancyPath.Text.Trim();
+        ReadPreview.IsEnabled = false;
+        PreviewResult.Text = "Lendo a prévia…";
+        try
+        {
+            var preview = await Task.Run(() => Clancy.ReadDisplayOptions(path));
+            if (path == ClancyPath.Text.Trim())
+                PreviewResult.Text = preview is null ? "Launcher original ausente. Será usado o console alternativo." :
+                    PreviewText.Parameters(preview);
+        }
+        catch (Exception ex)
+        {
+            if (path == ClancyPath.Text.Trim())
+                PreviewResult.Text = ex.Message;
+        }
+        finally { ReadPreview.IsEnabled = true; }
+    }
+
+    private void Save(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var clancy = ClancyPath.Text.Trim();
+            var game = GamePath.Text.Trim();
+            if (!ValidExecutable(clancy, "clancy.exe") || !ValidExecutable(game, "game_scarlett_master.exe"))
+                throw new IOException("Selecione os dois executáveis pelos caminhos completos.");
+
+            var root = Clancy.PackageRoot(clancy);
+            var existing = ExistingPath.Text.Trim();
+            var cache = CachePath.Text.Trim();
+            var drive = DrivePath.Text.Trim();
+            var shareDiscord = ShareDiscord.IsChecked == true;
+            var discordId = DiscordId.Text.Trim();
+            if (shareDiscord && !DiscordPresence.IsValidId(discordId))
+                throw new InvalidDataException("Informe um Application ID válido para habilitar a atividade no Discord.");
+            if ((existing.Length > 0 && !Path.IsPathFullyQualified(existing)) ||
+                (cache.Length > 0 && !Path.IsPathFullyQualified(cache)) ||
+                (drive.Length > 0 && (!Path.IsPathFullyQualified(drive) || !Directory.Exists(drive))))
+                throw new IOException("Use caminhos completos. Selecione uma pasta acessível para o Drive.");
+
+            Result = settings with
+            {
+                Clancy = clancy,
+                Game = game,
+                Console = (string)FallbackConsole.SelectedValue,
+                ExistingData = existing.Length == 0 ? Path.Combine(root, "data") : existing,
+                Cache = cache.Length == 0 ? Path.Combine(root, "cache") : cache,
+                DriveFolder = drive,
+                DiscordPresence = shareDiscord,
+                DiscordApplicationId = discordId
+            };
+            DialogResult = true;
+        }
+        catch (Exception ex)
+        {
+            Error.Text = ex.Message;
+            Error.Visibility = Visibility.Visible;
+        }
+    }
+
+    private static bool ValidExecutable(string path, string filename) =>
+        Path.IsPathFullyQualified(path) && File.Exists(path) &&
+        string.Equals(Path.GetFileName(path), filename, StringComparison.OrdinalIgnoreCase);
+}
+
+public partial class ProfileWindow : Window
+{
+    public string PlayerName => DisplayName.Text.Trim();
+    public bool UseExisting => Existing.IsChecked == true;
+
+    public ProfileWindow(bool originalExists, string? linkedProfile)
+    {
+        InitializeComponent();
+        ExistingOption.Visibility = originalExists && linkedProfile is null ? Visibility.Visible : Visibility.Collapsed;
+        if (linkedProfile is not null)
+            SaveHelp.Text = $"Os saves originais do Clancy já estão vinculados a {linkedProfile}. " +
+                "Este perfil terá saves próprios. O cache local é compartilhado.";
+    }
+
+    private void NameChanged(object sender, TextChangedEventArgs e)
+    {
+        if (Confirm is not null)
+            Confirm.IsEnabled = PlayerName.Length > 0;
+    }
+
+    private void Create(object sender, RoutedEventArgs e) => DialogResult = true;
+}

@@ -1,0 +1,238 @@
+using System.IO.Compression;
+using System.Text.Json;
+using Launcher.Core;
+
+if (args.Length > 0 && args[0] == "run")
+{
+    var fakeData = Environment.GetEnvironmentVariable("CLANCY_DATA_DIR") ?? throw new Exception("Sem pasta de dados");
+    var folder = Path.Combine(fakeData, Store.TitleId, "saves");
+    Directory.CreateDirectory(folder);
+    File.WriteAllText(Path.Combine(folder, "teste-sessao"), "progresso simulado");
+    Console.WriteLine("Clancy simulado finalizou");
+    return;
+}
+
+if (args.Length == 2 && args[0] == "--clancy-preview")
+{
+    var installedStore = new Store(args[1]);
+    var installed = installedStore.Load();
+    var selected = installed.Players.First(p => p.UseExistingData);
+    var testProfile = new Player(Guid.NewGuid(), "Verificação");
+    var runner = new Clancy(installedStore);
+    var actual = runner.StartInfo(installed, selected);
+    var isolated = runner.StartInfo(installed, testProfile);
+    Check(actual.Environment["CLANCY_DATA_DIR"] == installedStore.ProfileData(installed, selected) &&
+        isolated.Environment["CLANCY_DATA_DIR"] == installedStore.ProfileData(installed, testProfile),
+        "Prévia real preserva o isolamento dos saves");
+    foreach (var key in new[] { "CLANCY_DISPLAY_MODE", "CLANCY_RESOLUTION", "CLANCY_FSR_PATH", "CLANCY_XESS_FG", "CLANCY_EVEN_PACING" })
+    {
+        Check(actual.Environment.TryGetValue(key, out var value) && !string.IsNullOrEmpty(value) &&
+            isolated.Environment[key] == value, $"{key} = {value}");
+    }
+    return;
+}
+
+var root = Path.Combine(Path.GetTempPath(), "gtavi-tests-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(root);
+try
+{
+    var store = new Store(Path.Combine(root, "launcher"), Path.Combine(root, "local"));
+    if (args is ["--news-probe"])
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var feed = await new RockstarNews(store).RefreshAsync(timeout.Token);
+        Check(feed.Articles.Count == 3 && new RockstarNews(store).ReadCache()?.Articles.Count == 3,
+            "Três notícias da página oficial, com cache local");
+        return;
+    }
+
+    var snapshots = new Snapshots(store);
+    var clancy = new Clancy(store);
+    var first = new Player(Guid.NewGuid(), "Ana", true);
+    var second = new Player(Guid.NewGuid(), "Bia");
+    var settings = new Settings
+    {
+        Players = [first, second],
+        Game = Path.Combine(root, "jogo com espaços", "game_scarlett_master.exe"),
+        Clancy = Path.Combine(root, "clancy", "bin", "clancy.exe"),
+        Cache = Path.Combine(root, "clancy", "cache"),
+        ExistingData = Path.Combine(root, "clancy", "data"),
+        DriveFolder = Path.Combine(root, "Drive simulado")
+    };
+    foreach (var exe in new[] { settings.Clancy, settings.Game })
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(exe)!);
+        File.WriteAllText(exe, "simulated");
+    }
+
+    Check(store.Load().Players.Count == 0, "Config inicial");
+    store.Save(settings);
+    store.Save(settings);
+    Check(store.Load().Players.SequenceEqual(settings.Players) &&
+        File.Exists(Path.Combine(store.Home, "config", "settings.json.bak")), "JSON compartilhado e backup");
+    Reject<InvalidDataException>(() => store.Save(settings with { Players = [first, first] }), "Perfil duplicado");
+    using (clancy.Acquire())
+        Reject<IOException>(() => clancy.Acquire(), "Bloqueio entre launcher e atalho");
+
+    var infoA = clancy.StartInfo(settings, first);
+    var infoB = clancy.StartInfo(settings, second);
+    Check(infoA.ArgumentList.SequenceEqual(new[] { "run", settings.Game, "--execute", "--console", "series-s" }) &&
+        infoA.Environment["CLANCY_DATA_DIR"] != infoB.Environment["CLANCY_DATA_DIR"] &&
+        infoA.Environment["CLANCY_CACHE_DIR"] == infoB.Environment["CLANCY_CACHE_DIR"], "Argumentos e isolamento");
+    Reject<InvalidDataException>(() => clancy.StartInfo(settings with { Cache = settings.ExistingData }, first), "Cache sobre saves");
+    var previewTitle = Path.Combine(settings.ExistingData, Store.TitleId);
+    Directory.CreateDirectory(previewTitle);
+    File.WriteAllText(Path.Combine(previewTitle, "settings.ini"), "upscaler_mode = performance\nreflection_quality = high");
+    File.WriteAllText(Path.Combine(previewTitle, "launcher_written.ini"), "settings.upscaler_mode = quality");
+    var preview = ClancyPreview.Parse($"""
+        {previewTitle}\settings.ini: upscaler_mode = quality
+        {previewTitle}\settings.ini: upscaler = fsr
+        {previewTitle}\menu_style.ini: output = 1
+        CLANCY_GAME_DIR=do not use
+        CLANCY_data_DIR=do not use
+        CLANCY_CACHE_DIR=do not use
+        CLANCY_XESS_FG=2
+        CLANCY_PRELOAD=1
+        {settings.Clancy} run {settings.Game} --execute --console series-x --stream-budget 3000
+        """, settings.Clancy);
+    preview.Apply(infoA, previewTitle, originalData: true);
+    Check(infoA.Environment["CLANCY_DATA_DIR"] == settings.ExistingData &&
+        !infoA.Environment.ContainsKey("CLANCY_PRELOAD") &&
+        infoA.Environment["CLANCY_GAME_DIR"] == Path.GetDirectoryName(settings.Game) &&
+        infoA.Environment["CLANCY_CACHE_DIR"] == settings.Cache &&
+        infoA.Environment["CLANCY_XESS_FG"] == "2" && infoA.Environment["CLANCY_UPSCALER"] == "fsr" &&
+        infoA.Environment["CLANCY_HDR"] == "1" && !infoA.Environment.ContainsKey("CLANCY_UPSCALER_SCALE") &&
+        infoA.ArgumentList.TakeLast(3).SequenceEqual(new[] { "series-x", "--stream-budget", "3000" }),
+        "Prévia oficial importa gráficos, mantém alteração F10 e protege caminhos do perfil");
+    var managedTitle = Path.Combine(store.ProfileData(settings, second), Store.TitleId);
+    preview.PrepareProfile(previewTitle, managedTitle);
+    Check(File.ReadAllLines(Path.Combine(managedTitle, "settings.ini")).SequenceEqual(
+        new[] { "upscaler_mode = performance", "reflection_quality = high", "upscaler = fsr" }) &&
+        File.ReadAllText(Path.Combine(managedTitle, "menu_style.ini")).Trim() == "output = 1" &&
+        !File.Exists(Path.Combine(previewTitle, "menu_style.ini")), "Opções gráficas oficiais copiadas apenas para o perfil gerenciado");
+    Check(snapshots.Create(settings, second) is null, "Perfil novo sem saves");
+    var title = Path.Combine(settings.ExistingData, Store.TitleId);
+    var save = Path.Combine(title, "saves", "a", "slot");
+    var storage = Path.Combine(title, "storage", "b", "settings");
+    Directory.CreateDirectory(Path.GetDirectoryName(save)!);
+    Directory.CreateDirectory(Path.GetDirectoryName(storage)!);
+    File.WriteAllText(save, "sintético");
+    File.WriteAllText(storage, "configuração sintética");
+    var archive = snapshots.Create(settings, first) ?? throw new Exception("Sem backup");
+    Reject<IOException>(() => snapshots.Export(settings, first), "Drive indisponível preserva backup");
+    Check(File.Exists(archive), "Arquivo local preservado");
+    Directory.CreateDirectory(settings.DriveFolder);
+    Check(snapshots.Export(settings, first) == 1 && snapshots.Export(settings, first) == 1, "Envio e reenvio idempotente");
+    var exported = Directory.GetFiles(settings.DriveFolder, "*.zip", SearchOption.AllDirectories).Single();
+    Snapshots.VerifyCopy(archive, exported);
+    Reject<IOException>(() => snapshots.CompareDownload(settings, first, exported), "Pasta sincronizada não comprova o upload remoto");
+    var downloaded = Path.Combine(root, Path.GetFileName(archive));
+    File.Copy(exported, downloaded);
+    var comparison = snapshots.CompareDownload(settings, first, downloaded);
+    Check(comparison.Matches && comparison.LocalSha256 == Snapshots.Sha256(archive), "SHA-256 exibido para o ZIP baixado");
+    File.AppendAllText(downloaded, "divergência");
+    comparison = snapshots.CompareDownload(settings, first, downloaded);
+    Check(!comparison.Matches && comparison.LocalSha256 != comparison.CopySha256, "Hashes distintos exibidos para um ZIP baixado divergente");
+    File.AppendAllText(exported, "divergência");
+    Reject<InvalidDataException>(() => snapshots.Export(settings, first), "Verificação da cópia divergente");
+    Reject<InvalidDataException>(() => snapshots.Restore(settings, second, archive), "Restauração em perfil incorreto");
+    File.WriteAllText(save, "nova sessão");
+    Reject<InvalidDataException>(() => snapshots.Restore(settings, first, downloaded, comparison.LocalSha256),
+        "ZIP alterado após a seleção não pode ser restaurado");
+    Check(store.Load().Players[0] == first, "Divergência do SHA-256 mantém o perfil ativo");
+    var restored = snapshots.Restore(settings, first, archive, comparison.LocalSha256);
+    var restoredTitle = Path.Combine(store.ProfileData(restored, restored.Players[0]), Store.TitleId);
+    Check(File.ReadAllText(Path.Combine(restoredTitle, "saves", "a", "slot")) == "sintético" &&
+        File.ReadAllText(Path.Combine(restoredTitle, "storage", "b", "settings")) == "configuração sintética" &&
+        File.ReadAllText(save) == "nova sessão", "Restauração validada com dados antigos preservados");
+
+    var unsafeZip = Path.Combine(root, "unsafe.zip");
+    using (var zip = ZipFile.Open(unsafeZip, ZipArchiveMode.Create))
+    {
+        using (var meta = zip.CreateEntry("manifest.json").Open())
+            JsonSerializer.Serialize(meta, new SnapshotManifest(first.Id, new() { ["saves/../../escape"] = "bad" }));
+        using var entry = zip.CreateEntry("saves/../../escape").Open();
+        entry.WriteByte(42);
+    }
+    Reject<InvalidDataException>(() => snapshots.Restore(restored, restored.Players[0], unsafeZip), "Bloqueio de travessia no ZIP");
+    Check(store.Load().Players[0] == restored.Players[0], "Falha de restauração preserva perfil ativo");
+
+    var corrupt = Path.Combine(root, "corrupt.zip");
+    File.Copy(archive, corrupt);
+    using (var zip = ZipFile.Open(corrupt, ZipArchiveMode.Update))
+    {
+        zip.GetEntry("saves/a/slot")!.Delete();
+        using var entry = zip.CreateEntry("saves/a/slot").Open();
+        entry.WriteByte(69);
+    }
+    Reject<InvalidDataException>(() => snapshots.Restore(restored, restored.Players[0], corrupt), "Validação SHA-256 na restauração");
+
+    var fakeBin = Path.GetDirectoryName(settings.Clancy)!;
+    foreach (var binary in Directory.EnumerateFiles(AppContext.BaseDirectory))
+        File.Copy(binary, Path.Combine(fakeBin, Path.GetFileName(binary)), overwrite: true);
+    File.Copy(Path.Combine(fakeBin, "Launcher.Core.Tests.exe"), settings.Clancy, overwrite: true);
+    Environment.SetEnvironmentVariable("DOTNET_ROOT_X64", Path.GetFullPath(Path.Combine(
+        System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..")));
+    var session = await clancy.RunAsync(second.Id);
+    Check(session.ExitCode == 0 && session.LocalBackup is not null && session.DriveCopies == 1 &&
+        session.BackupError is null && session.DriveError is null &&
+        File.ReadAllText(Directory.GetFiles(store.Logs, "*.out.log").Single()).Contains("Clancy simulado"),
+        "Execução direta simulada, captura de saída e backup pós-jogo");
+    Check(File.Exists(Path.Combine(store.ProfileData(restored, second), Store.TitleId, "saves", "teste-sessao")) &&
+        !File.Exists(Path.Combine(restoredTitle, "saves", "teste-sessao")), "Jogo simulado gravou somente no perfil selecionado");
+    var history = new PlayHistory(store);
+    Check(history.Read(second.Id).Count == 0, "Clancy sem janela de jogo não registra tempo");
+    var start = new DateTimeOffset(2026, 12, 1, 23, 30, 0, TimeSpan.Zero);
+    var older = new PlaySession(start, TimeSpan.FromMinutes(90));
+    var latest = new PlaySession(start.AddDays(1), TimeSpan.FromMinutes(25));
+    history.Record(second.Id, older);
+    history.Record(second.Id, latest);
+    Check(history.Read(second.Id).SequenceEqual(new[] { latest, older }) && history.Read(first.Id).Count == 0,
+        "Sessões persistentes, ordenadas e isoladas pelo GUID do perfil");
+    Check(!store.Load().DiscordPresence && !DiscordPresence.IsValidId("1 2") &&
+        DiscordPresence.IsValidId("123456789012345678"), "Discord desativado por padrão e Application ID validado");
+
+    var articles = RockstarNews.Parse("""
+        <a href="/newswire/article/a1">Link sem metadados</a>
+        <a href="https://site.invalid/newswire/article/a2"><h4>Fonte externa</h4><p>December 12, 2026</p></a>
+        <a href="/newswire/article/a3?ref=demo"><h4>Clássicos &amp; novidades</h4><p>December 1, 2026</p></a>
+        <a href="/newswire/article/a4"><h4>Nova publicação</h4><p>December 10, 2026</p></a>
+        <a href="/newswire/article/a4"><h4>Nova publicação duplicada</h4><p>December 10, 2026</p></a>
+        """);
+    Check(articles.Count == 2 && articles[0].Title == "Nova publicação" &&
+        articles[1].Title == "Clássicos & novidades" && articles[1].Url.Query.Length == 0,
+        "Metadados do Newswire validados, ordenados e deduplicados");
+
+    if (args.Length == 2 && args[0] == "--drive-probe")
+    {
+        var probe = settings with { DriveFolder = args[1] };
+        Check(snapshots.Export(probe, first) == 1, "Exportação de save sintético ao Drive para computador");
+        var cloudArchive = Path.Combine(Snapshots.DriveDestination(probe, first), Path.GetFileName(archive));
+        var fromDrive = snapshots.Restore(probe, first, cloudArchive);
+        var recoveredData = store.ProfileData(fromDrive, fromDrive.Players[0]);
+        Check(File.ReadAllText(Path.Combine(recoveredData, Store.TitleId, "saves", "a", "slot")) == "sintético" &&
+            File.ReadAllText(Path.Combine(recoveredData, Store.TitleId, "storage", "b", "settings")) == "configuração sintética",
+            "Restauração a partir do ZIP na unidade do Google Drive");
+        Console.WriteLine($"PROBE {cloudArchive}");
+        Console.WriteLine($"SHA256 {Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(archive)))}");
+    }
+    var updatedArchive = snapshots.Create(settings, first) ?? throw new Exception("Sem backup atualizado");
+    Reject<InvalidDataException>(() => snapshots.Export(settings, first), "Cópia antiga divergente é reportada");
+    Snapshots.VerifyCopy(updatedArchive, Path.Combine(Path.GetDirectoryName(exported)!, Path.GetFileName(updatedArchive)));
+    Check(true, "Cópia mais recente enviada apesar de um conflito antigo");
+}
+finally { Directory.Delete(root, recursive: true); }
+
+static void Check(bool valid, string name)
+{
+    if (!valid)
+        throw new Exception($"Falhou: {name}");
+    Console.WriteLine($"OK {name}");
+}
+
+static void Reject<T>(Action action, string name) where T : Exception
+{
+    try { action(); }
+    catch (T) { Check(true, name); return; }
+    throw new Exception($"A operação deveria falhar: {name}");
+}

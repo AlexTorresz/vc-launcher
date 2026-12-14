@@ -1,0 +1,9 @@
+.sdk/
+bin/
+obj/
+dist/
+assets/
+config/
+profiles/
+backups/
+logs/

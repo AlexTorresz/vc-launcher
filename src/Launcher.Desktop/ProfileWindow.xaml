@@ -1,0 +1,42 @@
+<Window x:Class="Launcher.Desktop.ProfileWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Criar perfil" Width="448" Style="{StaticResource ModalWindow}" WindowStartupLocation="CenterOwner"
+        FocusManager.FocusedElement="{Binding ElementName=DisplayName}">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource DialogFooter}">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Content="Cancelar" IsCancel="True" Style="{StaticResource DialogButton}" Margin="0,0,10,0"/>
+        <Button x:Name="Confirm" Content="Criar perfil" IsDefault="True" IsEnabled="False"
+                Style="{StaticResource DialogConfirmButton}" Click="Create"/>
+      </StackPanel>
+    </Border>
+    <StackPanel Margin="20">
+      <Label Content="Nome de exibição" Target="{Binding ElementName=DisplayName}"/>
+      <Grid>
+        <TextBox x:Name="DisplayName" Height="36" MaxLength="48" TextChanged="NameChanged"/>
+        <TextBlock Text="Ex.: Jogador Principal" Margin="11,0,0,0" VerticalAlignment="Center"
+                   IsHitTestVisible="False" Foreground="{StaticResource TextMutedBrush}">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Setter Property="Visibility" Value="Collapsed"/>
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding Text, ElementName=DisplayName}" Value="">
+                  <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
+      </Grid>
+      <Border x:Name="ExistingOption" Style="{StaticResource InfoPanel}" Margin="0,16,0,0" Visibility="Collapsed">
+        <StackPanel>
+          <CheckBox x:Name="Existing" Content="Usar meus saves existentes do Clancy"/>
+          <TextBlock Text="Vincula a pasta original de saves a este perfil." Style="{StaticResource MetaText}"
+                     TextWrapping="Wrap" Margin="22,5,0,0"/>
+        </StackPanel>
+      </Border>
+      <TextBlock x:Name="SaveHelp" Text="Por padrão, cada perfil novo recebe uma pasta de saves própria. O cache local é compartilhado."
+                 Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="0,16,0,0"/>
+    </StackPanel>
+  </DockPanel>
+</Window>

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>GTA VI Launcher</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Launcher.Core/Launcher.Core.csproj" /></ItemGroup>
+</Project>

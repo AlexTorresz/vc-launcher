@@ -1,0 +1,29 @@
+<Window x:Class="Launcher.Desktop.BackupWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="512" Style="{StaticResource ModalWindow}" WindowStartupLocation="CenterOwner">
+  <DockPanel>
+    <Border DockPanel.Dock="Bottom" Style="{StaticResource DialogFooter}">
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button x:Name="Dismiss" Content="Cancelar" IsCancel="True" Style="{StaticResource DialogButton}"/>
+        <Button x:Name="Confirm" Content="Confirmar restauração" Style="{StaticResource DialogConfirmButton}"
+                IsEnabled="False" Margin="10,0,0,0" Click="ConfirmRestore"/>
+      </StackPanel>
+    </Border>
+    <StackPanel Margin="20">
+      <TextBlock x:Name="Instructions" Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+      <ComboBox x:Name="LocalArchives" DisplayMemberPath="Name" Height="36" SelectionChanged="ArchiveChanged"
+                AutomationProperties.Name="Backups ZIP locais"/>
+      <Button x:Name="BrowseArchive" Style="{StaticResource DialogButton}" HorizontalAlignment="Left"
+              Content="Procurar outro ZIP" Margin="0,10,0,0" Click="Browse"/>
+      <Border Style="{StaticResource InfoPanel}" Margin="0,12,0,0">
+        <StackPanel>
+          <TextBlock x:Name="ArchiveInfo" Style="{StaticResource MonoText}" TextWrapping="Wrap"
+                     AutomationProperties.LiveSetting="Polite"/>
+          <TextBlock x:Name="Outcome" TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
+          <ProgressBar x:Name="HashProgress" IsIndeterminate="True" Visibility="Collapsed" Margin="0,8,0,0"
+                       AutomationProperties.Name="Calculando SHA-256"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </DockPanel>
+</Window>
