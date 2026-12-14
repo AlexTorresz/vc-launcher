@@ -53,19 +53,12 @@
     <Border Grid.Row="1" Background="{StaticResource WindowBackgroundBrush}" BorderBrush="{StaticResource BorderHairlineBrush}"
             BorderThickness="0,1" Padding="28,13">
       <DockPanel x:Name="HeaderControls">
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-          <Border BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1"
-                  Background="{StaticResource BadgeBackgroundBrush}" CornerRadius="12"
-                  VerticalAlignment="Center" Padding="9,4" Margin="0,0,10,0">
-            <TextBlock Text="Launcher não oficial" Style="{StaticResource MetaText}"/>
-          </Border>
-          <Button Click="Configure" AutomationProperties.Name="Configurações">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-              <TextBlock Text="Configurações"/>
-            </StackPanel>
-          </Button>
-        </StackPanel>
+        <Button DockPanel.Dock="Right" Click="Configure" AutomationProperties.Name="Configurações">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFont}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+            <TextBlock Text="Configurações"/>
+          </StackPanel>
+        </Button>
         <StackPanel Orientation="Horizontal">
           <Grid Width="235" Height="36" Margin="0,0,10,0">
             <ComboBox x:Name="Profiles" Height="36" Padding="9,0,30,0"
@@ -114,7 +107,11 @@
     </Border>
 
     <Grid Grid.Row="2" Background="{StaticResource SunsetBrush}" ClipToBounds="True">
-      <Viewbox x:Name="SunsetArtwork" Stretch="UniformToFill" VerticalAlignment="Bottom" IsHitTestVisible="False">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+      <Viewbox x:Name="SunsetArtwork" Grid.RowSpan="2" Stretch="UniformToFill" VerticalAlignment="Bottom" IsHitTestVisible="False">
         <Canvas Width="1120" Height="560">
           <Ellipse Canvas.Left="703" Canvas.Top="90" Width="260" Height="260" Fill="{StaticResource SunBrush}" Opacity="0.35"/>
           <Path Stroke="#29F0935B" Data="M 0,390 H 1120"/>
@@ -132,9 +129,9 @@
                 M1023 356 C1052 344 1078 355 1092 374 C1068 364 1046 358 1023 356 Z"/>
         </Canvas>
       </Viewbox>
-      <Image x:Name="Backdrop" Stretch="UniformToFill" Visibility="Collapsed" IsHitTestVisible="False"/>
-      <Rectangle Fill="{StaticResource HeroLeftMaskBrush}" IsHitTestVisible="False"/>
-      <Rectangle Fill="{StaticResource HeroBottomMaskBrush}" IsHitTestVisible="False"/>
+      <Image x:Name="Backdrop" Grid.RowSpan="2" Stretch="UniformToFill" Visibility="Collapsed" IsHitTestVisible="False"/>
+      <Rectangle Grid.RowSpan="2" Fill="{StaticResource HeroLeftMaskBrush}" IsHitTestVisible="False"/>
+      <Rectangle Grid.RowSpan="2" Fill="{StaticResource HeroBottomMaskBrush}" IsHitTestVisible="False"/>
 
       <ScrollViewer x:Name="HeroScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <Grid MinHeight="{Binding ViewportHeight, ElementName=HeroScroll}">
@@ -142,7 +139,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <StackPanel>
           <Grid HorizontalAlignment="Left">
-            <Image x:Name="Logo" Height="84" MaxWidth="144" Stretch="Uniform" Visibility="Collapsed" HorizontalAlignment="Left"
+            <Image x:Name="Logo" Height="148" MaxWidth="230" Stretch="Uniform" Visibility="Collapsed" HorizontalAlignment="Left"
                    AutomationProperties.Name="Grand Theft Auto VI"/>
             <StackPanel x:Name="GameTitle">
               <TextBlock Text="LEONIDA • VICE CITY" Foreground="{StaticResource AccentPrimaryBrush}" FontSize="11"
@@ -150,11 +147,6 @@
               <TextBlock Text="Grand Theft Auto VI" FontFamily="{StaticResource DisplayFont}" FontSize="44" FontWeight="ExtraBold"/>
             </StackPanel>
           </Grid>
-          <TextBlock x:Name="ProfileSummary" FontSize="14" FontWeight="Medium" Margin="0,19,0,5" TextWrapping="Wrap"/>
-          <WrapPanel>
-            <TextBlock x:Name="BackupMode" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,16,4"/>
-            <TextBlock x:Name="ExecutableStatus" Foreground="{StaticResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}" FontSize="11"/>
-          </WrapPanel>
           <TextBlock x:Name="PlayTime" Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="0,5,0,0"
                      Visibility="Collapsed"/>
         </StackPanel>
@@ -181,17 +173,17 @@
                       <Grid>
                         <Grid.RowDefinitions>
                           <RowDefinition Height="Auto"/>
-                          <RowDefinition Height="58"/>
+                          <RowDefinition Height="Auto" MinHeight="86"/>
                         </Grid.RowDefinitions>
                         <Viewbox Stretch="Uniform">
                           <Grid Width="160" Height="90" Background="{StaticResource ElevatedSurfaceBrush}" ClipToBounds="True">
                             <Image Source="{Binding Photo}" Stretch="UniformToFill"/>
                           </Grid>
                         </Viewbox>
-                        <StackPanel Grid.Row="1" Margin="9,6">
+                        <StackPanel Grid.Row="1" Margin="9,8">
                           <TextBlock Text="{Binding Article.Published, StringFormat=dd/MM/yyyy}" Style="{StaticResource MetaText}"/>
-                          <TextBlock Text="{Binding Article.Title}" TextTrimming="CharacterEllipsis" TextWrapping="Wrap"
-                                     LineHeight="16" MaxHeight="33" Margin="0,3,0,0"/>
+                          <TextBlock Text="{Binding Article.Title}" TextWrapping="Wrap"
+                                     FontSize="13" LineHeight="18" Margin="0,4,0,0"/>
                         </StackPanel>
                       </Grid>
                     </Button>
@@ -203,8 +195,26 @@
             </StackPanel>
           </Border>
         </Grid>
-        <StackPanel Grid.Row="2">
-          <WrapPanel x:Name="Actions" Margin="0,0,0,10">
+        <Grid Grid.Row="2" SizeChanged="ArrangeProfileInformation">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <Border x:Name="ProfileInformation" Grid.ColumnSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                  Width="480" Margin="0,0,0,10" Padding="14,10" Background="{StaticResource MicaPanelBrush}"
+                  BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="8">
+            <StackPanel>
+              <TextBlock x:Name="ProfileSummary" FontSize="14" FontWeight="Medium" TextWrapping="Wrap"/>
+              <TextBlock x:Name="BackupMode" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+              <TextBlock x:Name="ExecutableStatus" Foreground="{StaticResource TextSecondaryBrush}" FontFamily="{StaticResource MonoFont}"
+                         FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+          </Border>
+          <WrapPanel x:Name="Actions" Grid.Row="1" VerticalAlignment="Bottom">
             <Button x:Name="Play" Style="{StaticResource PlayButton}" Click="PlayGame" Margin="0,0,12,0"
                     IsEnabled="False" AutomationProperties.Name="Jogar">
               <StackPanel Orientation="Horizontal">
@@ -261,22 +271,22 @@
               </Button>
             </WrapPanel>
           </WrapPanel>
-          <Border Background="{StaticResource MicaPanelBrush}" BorderBrush="{StaticResource BorderHairlineBrush}"
-                  BorderThickness="1" CornerRadius="8" Padding="15,12">
-            <StackPanel>
-              <DockPanel>
-                <TextBlock x:Name="StatusDetail" DockPanel.Dock="Right" Style="{StaticResource MonoText}" Margin="8,0,0,0"/>
-                <Ellipse x:Name="StatusDot" DockPanel.Dock="Left" Width="8" Height="8" Margin="0,4,10,0" VerticalAlignment="Top"/>
-                <TextBlock x:Name="Status" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-              </DockPanel>
-              <ProgressBar x:Name="OperationProgress" Margin="0,8,0,0" Visibility="Collapsed"
-                           AutomationProperties.Name="Progresso da operação"/>
-            </StackPanel>
-          </Border>
-        </StackPanel>
+        </Grid>
       </Grid>
       </Grid>
       </ScrollViewer>
+      <Border Grid.Row="1" Margin="40,0,40,12" Background="{StaticResource MicaPanelBrush}"
+              BorderBrush="{StaticResource BorderHairlineBrush}" BorderThickness="1" CornerRadius="8" Padding="15,12">
+        <StackPanel>
+          <DockPanel>
+            <TextBlock x:Name="StatusDetail" DockPanel.Dock="Right" Style="{StaticResource MonoText}" Margin="8,0,0,0"/>
+            <Ellipse x:Name="StatusDot" DockPanel.Dock="Left" Width="8" Height="8" Margin="0,4,10,0" VerticalAlignment="Top"/>
+            <TextBlock x:Name="Status" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+          </DockPanel>
+          <ProgressBar x:Name="OperationProgress" Margin="0,8,0,0" Visibility="Collapsed"
+                       AutomationProperties.Name="Progresso da operação"/>
+        </StackPanel>
+      </Border>
     </Grid>
 
     <Border Grid.Row="3" Background="{StaticResource TitleBarBackgroundBrush}" BorderBrush="{StaticResource BorderHairlineBrush}"

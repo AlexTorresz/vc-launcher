@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Launcher.Core;
@@ -167,6 +168,78 @@ public partial class MainWindow : Window
     }
 
     private void CloseWindow(object sender, RoutedEventArgs e) => SystemCommands.CloseWindow(this);
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        if (PresentationSource.FromVisual(this) is HwndSource source)
+            source.AddHook(KeepMaximizedWindowInWorkArea);
+    }
+
+    private static IntPtr KeepMaximizedWindowInWorkArea(IntPtr window, int message, IntPtr wParam,
+        IntPtr lParam, ref bool handled)
+    {
+        const int getMinMaxInfo = 0x0024;
+        const uint nearestMonitor = 2;
+        if (message != getMinMaxInfo)
+            return IntPtr.Zero;
+
+        var monitor = MonitorFromWindow(window, nearestMonitor);
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info))
+            return IntPtr.Zero;
+
+        // The custom chrome draws into the entire client area. Keep it clear of the taskbar.
+        var limits = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+        limits.MaxPosition = new NativePoint(info.Work.Left - info.Monitor.Left, info.Work.Top - info.Monitor.Top);
+        limits.MaxSize = new NativePoint(info.Work.Right - info.Work.Left, info.Work.Bottom - info.Work.Top);
+        Marshal.StructureToPtr(limits, lParam, false);
+        handled = true;
+        return IntPtr.Zero;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private record struct NativePoint(int X, int Y);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MinMaxInfo
+    {
+        public NativePoint Reserved, MaxSize, MaxPosition, MinTrackSize, MaxTrackSize;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public int Size;
+        public NativeRect Monitor, Work;
+        public uint Flags;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+    private void ArrangeProfileInformation(object sender, SizeChangedEventArgs e)
+    {
+        if (!e.WidthChanged)
+            return;
+
+        // Leave room for the action buttons before placing the profile panel alongside them.
+        var sideBySide = e.NewSize.Width >= 1380;
+        Grid.SetRow(Actions, sideBySide ? 0 : 1);
+        Grid.SetColumn(ProfileInformation, sideBySide ? 1 : 0);
+        Grid.SetColumnSpan(ProfileInformation, sideBySide ? 1 : 2);
+        ProfileInformation.Margin = sideBySide ? new Thickness(16, 0, 0, 0) : new Thickness(0, 0, 0, 10);
+    }
 
     private void OnActivated(object? sender, EventArgs e)
     {

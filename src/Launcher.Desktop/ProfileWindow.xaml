@@ -30,16 +30,19 @@
       </Grid>
       <Label Content="Foto de perfil" Target="{Binding ElementName=Avatars}" Margin="0,14,0,0"/>
       <Grid>
-        <ComboBox x:Name="Avatars" Height="44" Padding="10,0,26,0" MaxDropDownHeight="250"
+        <ComboBox x:Name="Avatars" Height="60" Padding="10,0,26,0" MaxDropDownHeight="280"
                 SelectedValuePath="Number" TextSearch.TextPath="Label" AutomationProperties.Name="Foto de perfil">
+        <ComboBox.ItemContainerStyle>
+          <Style TargetType="ComboBoxItem">
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
+          </Style>
+        </ComboBox.ItemContainerStyle>
         <ComboBox.ItemTemplate>
           <DataTemplate>
-            <StackPanel Orientation="Horizontal">
-              <Ellipse Width="30" Height="30" Margin="0,0,9,0">
-                <Ellipse.Fill><ImageBrush ImageSource="{Binding Photo}" Stretch="UniformToFill"/></Ellipse.Fill>
-              </Ellipse>
-              <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
-            </StackPanel>
+            <Ellipse Width="48" Height="48" HorizontalAlignment="Left">
+              <Ellipse.Fill><ImageBrush ImageSource="{Binding Photo}" Stretch="UniformToFill"/></Ellipse.Fill>
+            </Ellipse>
           </DataTemplate>
         </ComboBox.ItemTemplate>
         </ComboBox>
