@@ -95,7 +95,7 @@ public partial class MainWindow : Window
 
             while (true)
             {
-                await Task.Delay(TimeSpan.FromSeconds(12), token);
+                await Task.Delay(TimeSpan.FromSeconds(50), token);
                 var next = await Task.Run(() => LauncherArtwork.LoadNextBackground(store.BackgroundAssets, currentPath), token);
                 token.ThrowIfCancellationRequested();
                 if (next is not { } background)
@@ -309,12 +309,13 @@ public partial class MainWindow : Window
 
     private void RefreshActions()
     {
-        if (Play is null || SaveActions is null || ExecutableStatus is null || LastBackup is null || PlayTime is null)
+        if (Play is null || EditProfileButton is null || SaveActions is null || ExecutableStatus is null || LastBackup is null || PlayTime is null)
             return;
         var player = SelectedPlayer;
         var clancyExists = Clancy.FindRuntime(settings.Clancy) is not null;
         var gameExists = File.Exists(settings.Game);
         Play.IsEnabled = !busy && player is not null && clancyExists && gameExists;
+        EditProfileButton.IsEnabled = player is not null;
         SaveActions.Visibility = player is null ? Visibility.Collapsed : Visibility.Visible;
         ProfileSummary.Text = player is null ? "Selecione um perfil para começar" :
             $"Perfil ativo: {player.Name} ({(player.UseExistingData && player.RestoredVersion is null ? "Saves originais" : "Saves próprios")})";
@@ -599,6 +600,25 @@ public partial class MainWindow : Window
             store.Save(updated);
             Refresh(updated, player.Id);
             SetStatus($"Perfil {player.Name} criado.", "Concluído");
+        }
+        catch (Exception ex) { SetStatus(ex.Message, "Erro"); }
+    }
+
+    private void EditProfile(object sender, RoutedEventArgs e)
+    {
+        if (SelectedPlayer is not Player player)
+            return;
+
+        try
+        {
+            var dialog = new ProfileWindow(false, null, store.ProfileAssets, player);
+            if (ShowModal(dialog) != true)
+                return;
+
+            using var lease = clancy.Acquire();
+            var updated = store.UpdateProfile(player.Id, dialog.PlayerName, dialog.PlayerAvatar);
+            Refresh(updated, player.Id);
+            SetStatus("Perfil atualizado.", "Concluído");
         }
         catch (Exception ex) { SetStatus(ex.Message, "Erro"); }
     }

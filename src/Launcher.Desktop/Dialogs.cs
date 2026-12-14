@@ -174,16 +174,18 @@ public partial class SettingsWindow : Window
 
 public partial class ProfileWindow : Window
 {
+    private readonly int initialAvatar;
     public string PlayerName => DisplayName.Text.Trim();
     public bool UseExisting => Existing.IsChecked == true;
-    public int PlayerAvatar => Avatars.SelectedItem is AvatarOption selected ? selected.Number : Player.DefaultAvatar;
+    public int PlayerAvatar => Avatars.SelectedItem is AvatarOption selected ? selected.Number : initialAvatar;
 
-    public ProfileWindow(bool originalExists, string? linkedProfile, string profileAssets)
+    public ProfileWindow(bool originalExists, string? linkedProfile, string profileAssets, Player? editing = null)
     {
+        initialAvatar = editing?.Avatar ?? Player.DefaultAvatar;
         InitializeComponent();
         var options = LauncherArtwork.ListAvatars(profileAssets);
         Avatars.ItemsSource = options;
-        Avatars.SelectedValue = Player.DefaultAvatar;
+        Avatars.SelectedValue = initialAvatar;
         Avatars.Visibility = options.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         AvatarHint.Text = options.Count switch
         {
@@ -191,6 +193,15 @@ public partial class ProfileWindow : Window
             1 => "1 foto disponível",
             _ => $"{options.Count} fotos disponíveis"
         };
+        if (editing is not null)
+        {
+            Title = "Editar perfil";
+            Confirm.Content = "Salvar alterações";
+            DisplayName.Text = editing.Name;
+            SaveHelp.Visibility = Visibility.Collapsed;
+            return;
+        }
+
         ExistingOption.Visibility = originalExists && linkedProfile is null ? Visibility.Visible : Visibility.Collapsed;
         if (linkedProfile is not null)
             SaveHelp.Text = $"Os saves originais do Clancy já estão vinculados a {linkedProfile}. " +
@@ -203,5 +214,5 @@ public partial class ProfileWindow : Window
             Confirm.IsEnabled = PlayerName.Length > 0;
     }
 
-    private void Create(object sender, RoutedEventArgs e) => DialogResult = true;
+    private void ConfirmProfile(object sender, RoutedEventArgs e) => DialogResult = true;
 }

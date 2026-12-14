@@ -83,6 +83,21 @@ try
     Check(legacy?.Avatar == Player.DefaultAvatar && store.Load().Players[1].Avatar == 11,
         "Perfil antigo usa pfp-1 e escolha explícita persiste");
     Reject<InvalidDataException>(() => store.Save(settings with { Players = [first, first] }), "Perfil duplicado");
+    var restoredProfile = first with { RestoredVersion = Guid.NewGuid() };
+    var editStore = new Store(Path.Combine(root, "edição de perfil"), store.LocalRoot);
+    var editSettings = settings with { Players = [restoredProfile, second] };
+    editStore.Save(editSettings);
+    editStore.UpdateProfile(first.Id, "  Anita  ", 7);
+    var editedSettings = editStore.Load();
+    var editedProfile = editedSettings.Players[0];
+    Check(editedProfile == restoredProfile with { Name = "Anita", Avatar = 7 } &&
+        editedSettings.Players[1] == second &&
+        editStore.ProfileData(editedSettings, editedProfile) == editStore.ProfileData(editSettings, restoredProfile) &&
+        editStore.BackupFolder(editedProfile) == editStore.BackupFolder(restoredProfile),
+        "Edição de nome e foto preserva GUID, saves restaurados e backups");
+    Reject<InvalidDataException>(() => editStore.UpdateProfile(first.Id, " bia ", 8), "Edição rejeita nome duplicado");
+    Check(editStore.Load().Players.SequenceEqual(editedSettings.Players), "Edição inválida preserva a configuração");
+
     using (clancy.Acquire())
         Reject<IOException>(() => clancy.Acquire(), "Bloqueio entre launcher e atalho");
 

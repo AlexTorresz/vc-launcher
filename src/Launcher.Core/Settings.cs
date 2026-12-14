@@ -70,6 +70,23 @@ public sealed class Store(string home, string? localRoot = null)
         finally { File.Delete(draft); }
     }
 
+    public Settings UpdateProfile(Guid id, string name, int avatar)
+    {
+        var settings = Load();
+        var index = settings.Players.FindIndex(player => player.Id == id);
+        if (index < 0)
+            throw new InvalidDataException("O perfil selecionado não está mais disponível.");
+
+        var displayName = name.Trim();
+        if (settings.Players.Any(player => player.Id != id &&
+            string.Equals(player.Name, displayName, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Já existe um perfil com esse nome.");
+
+        settings.Players[index] = settings.Players[index] with { Name = displayName, Avatar = avatar };
+        Save(settings);
+        return settings;
+    }
+
     private static void Validate(Settings settings)
     {
         if (settings.Version != 1 || settings.Console is not ("series-s" or "series-x") ||

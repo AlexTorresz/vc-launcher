@@ -7,7 +7,7 @@
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
         <Button Content="Cancelar" IsCancel="True" Style="{StaticResource DialogButton}" Margin="0,0,10,0"/>
         <Button x:Name="Confirm" Content="Criar perfil" IsDefault="True" IsEnabled="False"
-                Style="{StaticResource DialogConfirmButton}" Click="Create"/>
+                Style="{StaticResource DialogConfirmButton}" Click="ConfirmProfile"/>
       </StackPanel>
     </Border>
     <StackPanel Margin="20">
