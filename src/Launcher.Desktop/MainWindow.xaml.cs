@@ -5,7 +5,6 @@ using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -15,7 +14,7 @@ namespace Launcher.Desktop;
 
 public partial class MainWindow : Window
 {
-    private readonly Store store = new(AppContext.BaseDirectory);
+    private readonly Store store;
     private readonly Clancy clancy;
     private readonly Snapshots snapshots;
     private readonly PlayHistory playHistory;
@@ -24,10 +23,22 @@ public partial class MainWindow : Window
     private Settings settings = new();
     private bool busy;
     private int previewRequest;
+    private Player? SelectedPlayer => (Profiles.SelectedItem as ProfileChoice)?.Player;
 
-    public MainWindow()
+    private sealed record ProfileChoice(Player Player, BitmapImage? Photo)
+    {
+        public string Name => Player.Name;
+        public Guid Id => Player.Id;
+    }
+
+    private sealed record NewsCard(NewsArticle Article, BitmapImage? Photo);
+
+    public MainWindow() : this(new Store(AppContext.BaseDirectory)) { }
+
+    internal MainWindow(Store store)
     {
         InitializeComponent();
+        this.store = store;
         clancy = new(store);
         snapshots = new(store);
         playHistory = new(store);
@@ -52,57 +63,56 @@ public partial class MainWindow : Window
 
     private void LoadArtwork()
     {
-        LoadImage(Backdrop, "background.jpg");
+        LoadImage(Backdrop, "background.jpg", 1920);
         SunsetArtwork.Visibility = Backdrop.Source is null ? Visibility.Visible : Visibility.Collapsed;
-        LoadImage(Logo, "logo.png");
+        LoadImage(Logo, "logo.png", 512);
         GameTitle.Visibility = Logo.Source is null ? Visibility.Visible : Visibility.Collapsed;
+        Icon = LauncherArtwork.LoadIcon(store.LauncherIcon);
+        CaptionIcon.Source = Icon;
+        CaptionIcon.Visibility = Icon is null ? Visibility.Collapsed : Visibility.Visible;
+        CaptionEmblem.Visibility = Icon is null ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void LoadImage(Image control, string filename)
+    private void LoadImage(Image control, string filename, int width)
     {
-        control.Source = null;
-        control.Visibility = Visibility.Collapsed;
-        var file = Path.Combine(store.Assets, filename);
-        if (!File.Exists(file))
-            return;
-        try
-        {
-            using var input = File.OpenRead(file);
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.DecodePixelWidth = 1920;
-            bitmap.StreamSource = input;
-            bitmap.EndInit();
-            bitmap.Freeze();
-            control.Source = bitmap;
-            control.Visibility = Visibility.Visible;
-        }
-        catch (Exception ex) when (ex is IOException or FormatException or NotSupportedException or UnauthorizedAccessException) { }
+        control.Source = LauncherArtwork.LoadFile(Path.Combine(store.Assets, filename), width);
+        control.Visibility = control.Source is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private async Task LoadNewsAsync()
     {
         var token = windowClosed.Token;
-        var cached = news.ReadCache();
-        NewsItems.ItemsSource = cached?.Articles;
-        NewsStatus.Text = cached is null ? "Buscando notícias…" : "Atualizando notícias…";
+        var cached = await Task.Run(() => ToCards(news.ReadCache()));
+        if (token.IsCancellationRequested)
+            return;
+        NewsItems.ItemsSource = cached.Cards;
+        NewsStatus.Text = cached.UpdatedAt is null ? "Buscando notícias…" : "Atualizando notícias…";
         try
         {
-            var feed = await Task.Run(() => news.RefreshAsync(token), token);
+            var feed = await Task.Run(async () => ToCards(await news.RefreshAsync(token)), token);
             if (token.IsCancellationRequested)
                 return;
-            NewsItems.ItemsSource = feed.Articles;
+            NewsItems.ItemsSource = feed.Cards;
             NewsStatus.Text = "";
             NewsStatus.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidDataException or OperationCanceledException or RegexMatchTimeoutException)
         {
             if (!token.IsCancellationRequested)
-                NewsStatus.Text = cached is null ? "Notícias indisponíveis. Abra o Newswire para consultar a Rockstar." :
-                    $"Última atualização em {cached.UpdatedAt.ToLocalTime():dd/MM/yyyy HH:mm}";
+                NewsStatus.Text = cached.UpdatedAt is not { } updatedAt
+                    ? "Notícias indisponíveis. Abra o Newswire para consultar a Rockstar."
+                    : $"Última atualização em {updatedAt.ToLocalTime():dd/MM/yyyy HH:mm}";
         }
     }
+
+    private static (DateTimeOffset? UpdatedAt, NewsCard[] Cards) ToCards(NewsFeed? feed) =>
+        (feed?.UpdatedAt, feed?.Articles.Select(article =>
+        {
+            if (article.Image is not { Length: > 0 } data)
+                return new NewsCard(article, null);
+            using var stream = new MemoryStream(data, writable: false);
+            return new NewsCard(article, LauncherArtwork.Decode(stream, 720));
+        }).ToArray() ?? []);
 
     private void OpenNewswire(object sender, RoutedEventArgs e) => OpenNewsLink(RockstarNews.Newswire);
 
@@ -121,8 +131,13 @@ public partial class MainWindow : Window
     private void Refresh(Settings updated, Guid? selected = null)
     {
         settings = updated;
-        Profiles.ItemsSource = settings.Players;
-        Profiles.SelectedItem = settings.Players.FirstOrDefault(p => p.Id == selected);
+        var avatars = settings.Players.Select(player => player.Avatar).Append(Player.DefaultAvatar).Distinct()
+            .ToDictionary(number => number, number => LauncherArtwork.LoadFile(
+                LauncherArtwork.AvatarFile(store.ProfileAssets, number), 128));
+        var choices = settings.Players.Select(player => new ProfileChoice(player,
+            avatars[player.Avatar] ?? avatars[Player.DefaultAvatar])).ToArray();
+        Profiles.ItemsSource = choices;
+        Profiles.SelectedItem = choices.FirstOrDefault(choice => choice.Id == selected);
         RefreshActions();
         _ = RefreshClancyPreview(updated);
     }
@@ -132,7 +147,7 @@ public partial class MainWindow : Window
         RefreshActions();
         if (StatusDetail?.Text != "Orientação")
             return;
-        if (Profiles.SelectedItem is not Player)
+        if (SelectedPlayer is null)
             SetStatus(settings.Players.Count == 0 ? "Crie um perfil para começar." : "Selecione seu perfil para continuar.");
         else
             SetStatus(Play.IsEnabled
@@ -158,7 +173,7 @@ public partial class MainWindow : Window
     {
         if (Play is null || SaveActions is null || ExecutableStatus is null || LastBackup is null || PlayTime is null)
             return;
-        var player = Profiles.SelectedItem as Player;
+        var player = SelectedPlayer;
         var clancyExists = File.Exists(settings.Clancy);
         var gameExists = File.Exists(settings.Game);
         Play.IsEnabled = player is not null && clancyExists && gameExists;
@@ -297,7 +312,7 @@ public partial class MainWindow : Window
 
     private async void PlayGame(object sender, RoutedEventArgs e)
     {
-        if (Profiles.SelectedItem is Player player)
+        if (SelectedPlayer is Player player)
             await Work($"Sessão de {player.Name} · O backup será feito ao sair do jogo.",
                 () =>
                 {
@@ -309,7 +324,7 @@ public partial class MainWindow : Window
 
     private async void Backup(object sender, RoutedEventArgs e)
     {
-        if (Profiles.SelectedItem is not Player selected)
+        if (SelectedPlayer is not Player selected)
             return;
         await Work("Verificando saves e copiando backups…", () =>
         {
@@ -334,7 +349,7 @@ public partial class MainWindow : Window
 
     private async void Restore(object sender, RoutedEventArgs e)
     {
-        if (Profiles.SelectedItem is not Player selected)
+        if (SelectedPlayer is not Player selected)
             return;
         try
         {
@@ -357,7 +372,7 @@ public partial class MainWindow : Window
 
     private void VerifyDownload(object sender, RoutedEventArgs e)
     {
-        if (Profiles.SelectedItem is not Player selected)
+        if (SelectedPlayer is not Player selected)
             return;
         try
         {
@@ -372,7 +387,7 @@ public partial class MainWindow : Window
 
     private void OpenDriveFolder(object sender, RoutedEventArgs e)
     {
-        if (Profiles.SelectedItem is not Player selected)
+        if (SelectedPlayer is not Player selected)
             return;
         try
         {
@@ -394,12 +409,12 @@ public partial class MainWindow : Window
         try
         {
             using var lease = clancy.Acquire();
-            var dialog = new SettingsWindow(store.Load(), store.Assets);
+            var dialog = new SettingsWindow(store.Load(), store);
             var saved = ShowModal(dialog);
             LoadArtwork();
             if (saved != true || dialog.Result is not Settings updated)
                 return;
-            var selected = (Profiles.SelectedItem as Player)?.Id;
+            var selected = SelectedPlayer?.Id;
             store.Save(updated);
             Refresh(updated, selected);
             SetStatus("Configurações salvas.", "Concluído");
@@ -421,10 +436,10 @@ public partial class MainWindow : Window
             var hasOriginal = Path.IsPathFullyQualified(current.ExistingData) &&
                 Directory.Exists(Path.Combine(current.ExistingData, Store.TitleId, "saves"));
             var linked = current.Players.FirstOrDefault(p => p.UseExistingData)?.Name;
-            var dialog = new ProfileWindow(hasOriginal, linked);
+            var dialog = new ProfileWindow(hasOriginal, linked, store.ProfileAssets);
             if (ShowModal(dialog) != true)
                 return;
-            var player = new Player(Guid.NewGuid(), dialog.PlayerName, dialog.UseExisting);
+            var player = new Player(Guid.NewGuid(), dialog.PlayerName, dialog.UseExisting) { Avatar = dialog.PlayerAvatar };
             var updated = current with { Players = [.. current.Players, player] };
             var info = clancy.StartInfo(updated, player);
             if (!player.UseExistingData && Directory.Exists(current.ExistingData))
@@ -439,7 +454,7 @@ public partial class MainWindow : Window
 
     private void CreateShortcut(object sender, RoutedEventArgs e)
     {
-        if (Profiles.SelectedItem is not Player player)
+        if (SelectedPlayer is not Player player)
             return;
         try
         {
@@ -459,6 +474,8 @@ public partial class MainWindow : Window
                     shortcut.TargetPath = target;
                     shortcut.WorkingDirectory = store.Home;
                     shortcut.Arguments = $"--profile {player.Id:N}";
+                    var icon = LauncherArtwork.LoadIcon(store.LauncherIcon) is null ? target : store.LauncherIcon;
+                    shortcut.IconLocation = $"{icon},0";
                     shortcut.Description = $"Iniciar GTA VI com os saves de {player.Name}";
                     shortcut.Save();
                 }

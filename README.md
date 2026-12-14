@@ -1,4 +1,4 @@
-# GTA VI Launcher · v1.3.0
+# GTA VI Launcher · v1.4.0
 
 Launcher não oficial para Windows x64. Abra **GTA VI Launcher.exe** e selecione quem vai jogar no cabeçalho. Depois de selecionar um perfil, **Criar atalho** coloca um atalho com perfil fixo na Área de Trabalho. Os atalhos iniciam **GTA VI.exe** diretamente. Mantenha os dois executáveis na mesma pasta.
 
@@ -7,7 +7,9 @@ Launcher não oficial para Windows x64. Abra **GTA VI Launcher.exe** e selecione
 1. Selecione `clancy.exe`, normalmente em `bin`, e `game_scarlett_master.exe` em **Configurações**. Selecione o mesmo perfil de console que já usa no Clancy.
 2. Aponte **Pasta data do Clancy** para a pasta que contém `7952987A\saves`. Ao criar seu perfil, marque **Usar meus saves existentes do Clancy**. Confira o caminho se houver mais de uma instalação.
 3. Crie o segundo perfil sem marcar essa opção. Ele começa com saves próprios e, quando disponível, uma cópia de `settings.ini`. O cache permanece compartilhado e local.
-4. Em **Configurações → Abrir pasta de imagens**, coloque `logo.png` (logo horizontal, de preferência com transparência) e, se quiser, `background.jpg` (1920×1080, 16:9). A interface usa o título e o fundo integrados enquanto esses arquivos estiverem ausentes. O pacote é distribuído com a pasta de imagens vazia.
+4. Em **Configurações → Abrir pasta de imagens**, coloque a logo vertical em `logo.png` (preferencialmente com transparência) e, se quiser, o fundo em `background.jpg` (1920×1080, 16:9). O título e o fundo integrados são usados quando os arquivos estiverem ausentes.
+5. Coloque as fotos disponíveis em `assets/profiles` com nomes como `pfp-1.png`, `pfp-2.png` e `pfp-3.png`. O launcher lista os arquivos válidos em ordem numérica em **Criar perfil**. A foto padrão é `pfp-1.png`, com um ícone de pessoa quando o arquivo estiver indisponível. O pacote mantém essas pastas vazias para que você adicione as suas imagens.
+6. Para personalizar o ícone da janela e dos atalhos, coloque um ICO em `assets/icons/launcher.ico`. Use **Criar atalho** novamente para atualizar um atalho existente.
 
 O launcher consulta a prévia `--dry-run` do Clancy 1.8.4 a cada sessão para importar as opções de execução, incluindo console, resolução, tela cheia, FSR e XeSS. O perfil escolhido continua definindo a pasta de saves. Guarde os ajustes no seu launcher do Clancy antes de jogar. Ajustes sem equivalente por variável de ambiente no perfil que usa a pasta original, como VSync, vêm do arquivo de opções já gravado pelo próprio Clancy. Ajustes de driver e preparação de dependências são feitos no Clancy.
 
@@ -15,7 +17,7 @@ O launcher consulta a prévia `--dry-run` do Clancy 1.8.4 a cada sessão para im
 
 - O perfil mostra o total de jogo, a duração da última sessão e o horário em que ela terminou. O tempo é contado desde a detecção da janela do jogo hospedada pelo Clancy até a saída do processo. Sessões pela interface e pelo atalho usam o mesmo histórico, armazenado em `%LOCALAPPDATA%\GTA VI Launcher\play-history`.
 - Para ativar o **Rich Presence**, crie uma aplicação no [Discord Developer Portal](https://discord.com/developers/applications), copie o **Application ID**, cole em **Configurações** e marque **Mostrar atividade no Discord**. Com o Discord desktop aberto, a atividade mostra o tempo decorrido. O nome do perfil fica privado.
-- A página oficial de GTA VI fornece os títulos, datas e links dos três cards de notícias. O launcher usa os últimos cards salvos quando a página está indisponível. O botão **Abrir Newswire** leva à lista oficial de GTA VI.
+- A Hero mostra três notícias em destaque da página oficial de GTA VI, com as capas fornecidas pelos próprios artigos do Newswire. Os últimos cards e suas capas ficam no cache local para uso offline. O botão **Abrir Newswire** abre a lista oficial de GTA VI no navegador.
 
 ## Backup no Google Drive
 

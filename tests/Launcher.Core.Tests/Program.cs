@@ -39,17 +39,19 @@ try
     var store = new Store(Path.Combine(root, "launcher"), Path.Combine(root, "local"));
     if (args is ["--news-probe"])
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(25));
         var feed = await new RockstarNews(store).RefreshAsync(timeout.Token);
-        Check(feed.Articles.Count == 3 && new RockstarNews(store).ReadCache()?.Articles.Count == 3,
-            "Três notícias da página oficial, com cache local");
+        var cachedFeed = new RockstarNews(store).ReadCache();
+        Check(feed.Articles.Count == 3 && feed.Articles.All(article => article.ImageUrl is not null && article.Image is { Length: > 0 }) &&
+            cachedFeed?.Articles.All(article => article.Image is { Length: > 0 }) == true,
+            "Três notícias da página oficial e capas dos próprios artigos, com cache local");
         return;
     }
 
     var snapshots = new Snapshots(store);
     var clancy = new Clancy(store);
     var first = new Player(Guid.NewGuid(), "Ana", true);
-    var second = new Player(Guid.NewGuid(), "Bia");
+    var second = new Player(Guid.NewGuid(), "Bia") { Avatar = 11 };
     var settings = new Settings
     {
         Players = [first, second],
@@ -70,6 +72,9 @@ try
     store.Save(settings);
     Check(store.Load().Players.SequenceEqual(settings.Players) &&
         File.Exists(Path.Combine(store.Home, "config", "settings.json.bak")), "JSON compartilhado e backup");
+    var legacy = JsonSerializer.Deserialize<Player>("""{"Id":"a9fce54d-8509-472c-881b-cef7654ac88c","Name":"Perfil antigo"}""");
+    Check(legacy?.Avatar == Player.DefaultAvatar && store.Load().Players[1].Avatar == 11,
+        "Perfil antigo usa pfp-1 e escolha explícita persiste");
     Reject<InvalidDataException>(() => store.Save(settings with { Players = [first, first] }), "Perfil duplicado");
     using (clancy.Acquire())
         Reject<IOException>(() => clancy.Acquire(), "Bloqueio entre launcher e atalho");
@@ -202,6 +207,14 @@ try
     Check(articles.Count == 2 && articles[0].Title == "Nova publicação" &&
         articles[1].Title == "Clássicos & novidades" && articles[1].Url.Query.Length == 0,
         "Metadados do Newswire validados, ordenados e deduplicados");
+    var articleImage = RockstarNews.FindArticleImage("""
+        <meta name="twitter:image" content="https://media-rockstargames-com.akamaized.net/fallback.jpg">
+        <meta property="og:image" content="https://external.invalid/cover.jpg">
+        <meta content='https://media-rockstargames-com.akamaized.net/cover.jpg?w=640&amp;h=360' property='og:image'>
+        """, articles[0].Url);
+    Check(articleImage?.PathAndQuery == "/cover.jpg?w=640&h=360" &&
+        RockstarNews.FindArticleImage("""<meta property="og:image" content="http://rockstargames.com/insecure.jpg">""",
+            articles[0].Url) is null, "Capa Open Graph oficial tem prioridade e o endereço é validado");
 
     if (args.Length == 2 && args[0] == "--drive-probe")
     {

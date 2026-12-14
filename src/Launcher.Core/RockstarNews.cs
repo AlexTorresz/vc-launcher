@@ -5,14 +5,20 @@ using System.Text.RegularExpressions;
 
 namespace Launcher.Core;
 
-public sealed record NewsArticle(string Title, DateOnly Published, Uri Url);
+public sealed record NewsArticle(string Title, DateOnly Published, Uri Url, Uri? ImageUrl = null, byte[]? Image = null);
 public sealed record NewsFeed(DateTimeOffset UpdatedAt, IReadOnlyList<NewsArticle> Articles);
 
 public sealed partial class RockstarNews(Store store)
 {
     public static Uri Newswire { get; } = new("https://www.rockstargames.com/newswire?tag=vi");
     private static readonly Uri GamePage = new("https://www.rockstargames.com/VI");
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 5_000_000 };
+    private const int MaximumImageSize = 5_000_000;
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = MaximumImageSize };
+    private static readonly HttpClient Images = new(new HttpClientHandler { AllowAutoRedirect = false })
+    {
+        Timeout = TimeSpan.FromSeconds(8),
+        MaxResponseContentBufferSize = MaximumImageSize
+    };
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-US");
     private string CacheFile => Path.Combine(store.LocalRoot, "rockstar-news.json");
 
@@ -22,9 +28,13 @@ public sealed partial class RockstarNews(Store store)
         {
             Store.RejectLinks(CacheFile);
             using var stream = File.OpenRead(CacheFile);
+            if (stream.Length > 21_000_000)
+                return null;
             var feed = JsonSerializer.Deserialize<NewsFeed>(stream);
             return feed?.Articles is { Count: > 0 and <= 3 } articles &&
-                articles.All(article => article is not null && !string.IsNullOrWhiteSpace(article.Title) && IsArticle(article.Url))
+                articles.All(article => article is not null && !string.IsNullOrWhiteSpace(article.Title) && IsArticle(article.Url) &&
+                    (article.ImageUrl is null || IsImageHost(article.ImageUrl)) &&
+                    (article.Image is null || article.Image.Length <= MaximumImageSize))
                 ? feed : null;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }
@@ -36,11 +46,68 @@ public sealed partial class RockstarNews(Store store)
         var articles = Parse(html);
         if (articles.Count == 0)
             throw new InvalidDataException("A Rockstar não retornou notícias reconhecíveis.");
-        var feed = new NewsFeed(DateTimeOffset.UtcNow, articles);
+        var previous = ReadCache();
+        var illustrated = await Task.WhenAll(articles.Select(article => FetchArticleImageAsync(article,
+            previous?.Articles.FirstOrDefault(saved => saved.Url == article.Url), cancellationToken)));
+        var feed = new NewsFeed(DateTimeOffset.UtcNow, illustrated);
         try { SaveCache(feed); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return feed;
     }
+
+    private static async Task<NewsArticle> FetchArticleImageAsync(NewsArticle article, NewsArticle? cached,
+        CancellationToken cancellationToken)
+    {
+        var fallback = article with { ImageUrl = cached?.ImageUrl, Image = cached?.Image };
+        try
+        {
+            var html = await Http.GetStringAsync(article.Url, cancellationToken);
+            var image = FindArticleImage(html, article.Url);
+            if (image is null)
+                return fallback;
+            if (image == cached?.ImageUrl && cached.Image is { Length: > 0 })
+                return fallback;
+
+            using var response = await Images.GetAsync(image, cancellationToken);
+            if (!response.IsSuccessStatusCode ||
+                response.Content.Headers.ContentType?.MediaType is not ("image/jpeg" or "image/png"))
+                return fallback;
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            return bytes.Length > 0 ? article with { ImageUrl = image, Image = bytes } : fallback;
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested &&
+            (ex is HttpRequestException or OperationCanceledException or IOException or RegexMatchTimeoutException))
+        {
+            return fallback;
+        }
+    }
+
+    public static Uri? FindArticleImage(string html, Uri article)
+    {
+        Uri? twitterImage = null;
+        foreach (Match tag in MetaTag().Matches(html))
+        {
+            var attributes = MetaAttribute().Matches(tag.Value);
+            var property = attributes.FirstOrDefault(attribute =>
+                attribute.Groups["name"].Value.Equals("property", StringComparison.OrdinalIgnoreCase) ||
+                attribute.Groups["name"].Value.Equals("name", StringComparison.OrdinalIgnoreCase))?.Groups["value"].Value.ToLowerInvariant();
+            if (property is not ("og:image" or "twitter:image"))
+                continue;
+            var content = attributes.FirstOrDefault(attribute => attribute.Groups["name"].Value.Equals("content",
+                StringComparison.OrdinalIgnoreCase))?.Groups["value"].Value;
+            if (!Uri.TryCreate(article, WebUtility.HtmlDecode(content), out var image) || !IsImageHost(image))
+                continue;
+            if (property == "og:image")
+                return image;
+            twitterImage ??= image;
+        }
+        return twitterImage;
+    }
+
+    private static bool IsImageHost(Uri uri) =>
+        uri is { IsAbsoluteUri: true, Scheme: "https", IsDefaultPort: true, UserInfo.Length: 0 } &&
+        uri.Host is "www.rockstargames.com" or "rockstargames.com" or "media.rockstargames.com" or
+            "media-rockstargames-com.akamaized.net";
 
     public static IReadOnlyList<NewsArticle> Parse(string html)
     {
@@ -94,4 +161,11 @@ public sealed partial class RockstarNews(Store store)
 
     [GeneratedRegex(@"<[^>]*>", RegexOptions.None, 500)]
     private static partial Regex Tags();
+
+    [GeneratedRegex(@"<meta\b[^>]*>", RegexOptions.IgnoreCase, 500)]
+    private static partial Regex MetaTag();
+
+    [GeneratedRegex("""(?<name>[\w:-]+)\s*=\s*(?<quote>["'])(?<value>.*?)\k<quote>""",
+        RegexOptions.Singleline, 500)]
+    private static partial Regex MetaAttribute();
 }

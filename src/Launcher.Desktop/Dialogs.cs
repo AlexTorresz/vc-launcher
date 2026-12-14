@@ -21,15 +21,15 @@ internal static class PreviewText
 public partial class SettingsWindow : Window
 {
     private readonly Settings settings;
-    private readonly string assets;
+    private readonly Store store;
 
     public Settings? Result { get; private set; }
 
-    public SettingsWindow(Settings settings, string assets)
+    public SettingsWindow(Settings settings, Store store)
     {
         InitializeComponent();
         this.settings = settings;
-        this.assets = assets;
+        this.store = store;
         MaxHeight = Math.Min(MaxHeight, SystemParameters.WorkArea.Height);
         ClancyPath.Text = settings.Clancy;
         GamePath.Text = settings.Game;
@@ -46,8 +46,9 @@ public partial class SettingsWindow : Window
     {
         try
         {
-            Directory.CreateDirectory(assets);
-            Process.Start(new ProcessStartInfo(assets) { UseShellExecute = true });
+            Directory.CreateDirectory(store.ProfileAssets);
+            Directory.CreateDirectory(Path.GetDirectoryName(store.LauncherIcon)!);
+            Process.Start(new ProcessStartInfo(store.Assets) { UseShellExecute = true });
         }
         catch (Exception ex)
         {
@@ -147,10 +148,21 @@ public partial class ProfileWindow : Window
 {
     public string PlayerName => DisplayName.Text.Trim();
     public bool UseExisting => Existing.IsChecked == true;
+    public int PlayerAvatar => Avatars.SelectedItem is AvatarOption selected ? selected.Number : Player.DefaultAvatar;
 
-    public ProfileWindow(bool originalExists, string? linkedProfile)
+    public ProfileWindow(bool originalExists, string? linkedProfile, string profileAssets)
     {
         InitializeComponent();
+        var options = LauncherArtwork.ListAvatars(profileAssets);
+        Avatars.ItemsSource = options;
+        Avatars.SelectedValue = Player.DefaultAvatar;
+        Avatars.Visibility = options.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        AvatarHint.Text = options.Count switch
+        {
+            0 => @"Adicione imagens pfp-1.png, pfp-2.png e outras à pasta assets\profiles.",
+            1 => "1 foto disponível",
+            _ => $"{options.Count} fotos disponíveis"
+        };
         ExistingOption.Visibility = originalExists && linkedProfile is null ? Visibility.Visible : Visibility.Collapsed;
         if (linkedProfile is not null)
             SaveHelp.Text = $"Os saves originais do Clancy já estão vinculados a {linkedProfile}. " +

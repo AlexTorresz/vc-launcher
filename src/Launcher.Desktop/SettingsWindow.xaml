@@ -77,7 +77,7 @@
         <DockPanel Margin="0,0,0,14">
           <Button DockPanel.Dock="Right" Content="Abrir pasta de imagens" Style="{StaticResource DialogButton}"
                   Click="OpenAssets" Margin="8,0,0,0"/>
-          <TextBlock Text="Coloque a logo horizontal em logo.png e o fundo em background.jpg."
+          <TextBlock Text="Use logo.png para a logo vertical, background.jpg para o fundo, profiles para fotos e icons\launcher.ico para o ícone."
                      Style="{StaticResource MetaText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
         </DockPanel>
         <CheckBox x:Name="ShareDiscord" Content="Mostrar atividade no Discord" Margin="0,0,0,6"/>

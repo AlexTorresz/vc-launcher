@@ -1,7 +1,9 @@
-# Estado da v1.3.0
+# Estado da v1.4.0
 
-- A Hero aceita uma logo horizontal e um fundo locais. O pacote de distribuição traz a pasta de imagens vazia.
-- A tela inicial consulta a página oficial de GTA VI para exibir os três cards do Newswire e guarda a última lista em cache.
+- A Hero aceita uma logo vertical e um fundo locais. O pacote de distribuição traz a pasta de imagens vazia.
+- O painel de notícias à esquerda exibe três cards com as capas dos próprios artigos do Newswire e guarda a última lista com suas imagens em cache.
+- A criação de perfil oferece as fotos numeradas em `assets/profiles`. O launcher usa `pfp-1.png` por padrão e exibe a foto no seletor de perfis.
+- Um arquivo local em `assets/icons/launcher.ico` personaliza a janela e os atalhos de perfil.
 - A interface e os atalhos registram tempo de jogo por perfil. A contagem começa quando a janela do título hospedada pelo Clancy é detectada e termina com a saída do processo.
 - O Rich Presence é opcional e usa o Application ID configurado para comunicar com o Discord desktop.
 

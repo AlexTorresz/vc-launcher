@@ -2,7 +2,11 @@ using System.Text.Json;
 
 namespace Launcher.Core;
 
-public sealed record Player(Guid Id, string Name, bool UseExistingData = false, Guid? RestoredVersion = null);
+public sealed record Player(Guid Id, string Name, bool UseExistingData = false, Guid? RestoredVersion = null)
+{
+    public const int DefaultAvatar = 1;
+    public int Avatar { get; init; } = DefaultAvatar;
+}
 
 public sealed record Settings
 {
@@ -28,6 +32,8 @@ public sealed class Store(string home, string? localRoot = null)
     private string SettingsFile => Path.Combine(Home, "config", "settings.json");
     public string Logs => Path.Combine(LocalRoot, "logs");
     public string Assets => Path.Combine(Home, "assets");
+    public string ProfileAssets => Path.Combine(Assets, "profiles");
+    public string LauncherIcon => Path.Combine(Assets, "icons", "launcher.ico");
     public string BackupFolder(Player player) => Path.Combine(LocalRoot, "backups", player.Id.ToString("N"));
 
     public Settings Load()
@@ -67,7 +73,7 @@ public sealed class Store(string home, string? localRoot = null)
     {
         if (settings.Version != 1 || settings.Console is not ("series-s" or "series-x") ||
             settings.Players is null || settings.Players.Any(p => p is null || p.Id == Guid.Empty ||
-                string.IsNullOrWhiteSpace(p.Name) || p.Name.Length > 48 || p.RestoredVersion == Guid.Empty) ||
+                string.IsNullOrWhiteSpace(p.Name) || p.Name.Length > 48 || p.RestoredVersion == Guid.Empty || p.Avatar < 1) ||
             settings.Players.Select(p => p.Id).Distinct().Count() != settings.Players.Count ||
             settings.Players.Select(p => p.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != settings.Players.Count ||
             settings.Players.Count(p => p.UseExistingData) > 1)
