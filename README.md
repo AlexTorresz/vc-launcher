@@ -1,18 +1,22 @@
-# GTA VI Launcher · v1.4.3
+# GTA VI Launcher · v1.5.0
 
 Launcher não oficial para Windows x64. Abra **GTA VI Launcher.exe** e selecione quem vai jogar no cabeçalho. Depois de selecionar um perfil, **Criar atalho** coloca um atalho com perfil fixo na Área de Trabalho. Os atalhos iniciam **GTA VI.exe** diretamente. Mantenha os dois executáveis na mesma pasta.
 
 ## Configuração
 
-1. Em **Configurações**, selecione `Clancy Launcher.exe` e `game_scarlett_master.exe`. O launcher localiza o runtime `bin\clancy.exe` dentro do pacote do Clancy. Caminhos para `clancy.exe` de versões anteriores continuam válidos. Se o runtime estiver ausente, confira o **Status** na aba **Jogo** do Clancy ou extraia o pacote completo. Selecione o mesmo perfil de console que já usa no Clancy.
-2. Aponte **Pasta data do Clancy** para a pasta que contém `7952987A\saves`. Ao criar seu perfil, marque **Usar meus saves existentes do Clancy**. Confira o caminho se houver mais de uma instalação.
+1. Em **Configurações**, selecione a pasta do Clancy (a que contém `Clancy Launcher.exe`) e o arquivo `game_scarlett_master.exe`. O launcher encontra o runtime em `bin` e as pastas `data` e `cache` a partir dela, inclusive se tiverem sido movidas pelo Clancy Launcher, e mostra os caminhos encontrados. Pastas próprias já configuradas em versões anteriores são mantidas. Se o runtime estiver ausente, confira o Clancy Launcher ou extraia o pacote completo.
+2. Ao criar seu perfil, marque **Usar meus saves existentes do Clancy**. Confira antes, em **Configurações**, se o caminho de saves mostrado é o da instalação que você usa.
 3. Crie o segundo perfil sem marcar essa opção. Ele começa com saves próprios e, quando disponível, uma cópia de `settings.ini`. O cache permanece compartilhado e local.
 4. Em **Configurações → Abrir pasta de imagens**, coloque a logo vertical em `logo.png` (preferencialmente com transparência). Para personalizar o fundo, coloque imagens como `background1.png`, `background2.png` e `background3.png` em `assets/backgrounds` (1920×1080, 16:9). Os fundos alternam em ordem numérica a cada 50 segundos, com uma transição suave. Com uma imagem, o fundo fica fixo. Sem imagens válidas na pasta, o launcher usa `assets/background.jpg` ou o fundo integrado.
 5. Coloque as fotos disponíveis em `assets/profiles` com nomes como `pfp-1.png`, `pfp-2.png` e `pfp-3.png`. O launcher lista os arquivos válidos em ordem numérica em **Criar perfil**. A foto padrão é `pfp-1.png`, com um ícone de pessoa quando o arquivo estiver indisponível. O pacote mantém essas pastas vazias para que você adicione as suas imagens.
 6. Para personalizar o ícone da janela e dos atalhos, coloque um ICO em `assets/icons/launcher.ico`. Use **Criar atalho** novamente para atualizar um atalho existente.
 7. Selecione um perfil e clique em **Editar perfil** para trocar o nome ou a foto. Os atalhos existentes continuam abrindo o mesmo perfil.
 
-O launcher consulta a prévia `--dry-run` do Clancy 1.8.4 a cada sessão para importar as opções de execução, incluindo console, resolução, tela cheia, FSR e XeSS. O perfil escolhido continua definindo a pasta de saves. Guarde os ajustes no seu launcher do Clancy antes de jogar. Ajustes sem equivalente por variável de ambiente no perfil que usa a pasta original, como VSync, vêm do arquivo de opções já gravado pelo próprio Clancy. Ajustes de driver e preparação de dependências são feitos no Clancy.
+O launcher consulta a prévia `--dry-run` do Clancy a cada sessão para importar as opções de execução, incluindo motor, console, resolução, tela cheia, FSR e XeSS. O perfil escolhido continua definindo a pasta de saves. Guarde os ajustes no seu launcher do Clancy antes de jogar. Ajustes sem equivalente por variável de ambiente no perfil que usa a pasta original, como VSync, vêm do arquivo de opções já gravado pelo próprio Clancy. Ajustes de driver e preparação de dependências são feitos no Clancy.
+
+Os dois motores do Clancy 3 são aceitos, conforme a opção **Motor** na aba **Início** do Clancy Launcher. No **Normal**, o jogo abre pelo `clancy.exe`. No **Nativo**, abre pelo `bin\native\clancy-game.exe`. O motor nativo precisa ser preparado pelo Clancy Launcher na primeira vez e após atualizações: clique em **Jogar** nele uma vez. O launcher avisa quando essa preparação estiver pendente. A versão do Clancy exibida é a do arquivo `VERSION` da instalação.
+
+Em **Configurações**, **Monitor** e **Resolução de render** podem ser escolhidos sem abrir o Clancy Launcher. As escolhas valem para todos os perfis e para os dois motores, só nas sessões abertas por este launcher, por meio de `CLANCY_MONITOR` e `CLANCY_RESOLUTION`. Enquanto uma resolução estiver definida aqui, ela tem prioridade sobre a do Clancy e a do menu do jogo. No motor nativo, um monitor escolhido no menu F1 do jogo prevalece sobre o daqui. **Usar a opção do Clancy** volta a seguir o Clancy Launcher, cujo `launcher.ini` nunca é alterado.
 
 ## Tempo de jogo, Discord e notícias
 
@@ -41,4 +45,4 @@ dotnet run --project tests/Launcher.Core.Tests
 .\scripts\Publish.ps1
 ```
 
-O script gera os executáveis portáteis em `dist`. Referências: [Clancy 1.8.4](https://github.com/ka1qux/clancy-larp/blob/v1.8.4/docs/environment-variables.md), [streaming e espelhamento do Drive](https://support.google.com/drive/answer/13401938?hl=pt-BR).
+O script gera os executáveis portáteis em `dist`. Referências: [Clancy 3.1.1](https://github.com/ka1qux/clancy-larp/blob/v3.1.1/docs/environment-variables.md), [streaming e espelhamento do Drive](https://support.google.com/drive/answer/13401938?hl=pt-BR).

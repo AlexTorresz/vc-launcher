@@ -25,7 +25,7 @@ public partial class MainWindow : Window
     private Settings settings = new();
     private bool busy;
     private int previewRequest;
-    private string? previewRuntime;
+    private string? previewState;
     private Player? SelectedPlayer => (Profiles.SelectedItem as ProfileChoice)?.Player;
 
     private sealed record ProfileChoice(Player Player, BitmapImage? Photo)
@@ -303,7 +303,7 @@ public partial class MainWindow : Window
     private void OnActivated(object? sender, EventArgs e)
     {
         RefreshActions();
-        if (Clancy.FindRuntime(settings.Clancy) != previewRuntime)
+        if (Clancy.InstallState(settings.Clancy) != previewState)
             _ = RefreshClancyPreview(settings);
     }
 
@@ -322,7 +322,7 @@ public partial class MainWindow : Window
         BackupMode.Text = player is null ? "Modo de backup: aguardando seleção de perfil" :
             string.IsNullOrWhiteSpace(settings.DriveFolder) ? "Modo de backup: apenas local (ZIP)" :
                 "Modo de backup: local + Google Drive (SHA-256)";
-        var clancyStatus = clancyExists ? "OK" : Clancy.IsInstallSelection(settings.Clancy) ? "runtime ausente" : "selecione o launcher";
+        var clancyStatus = clancyExists ? "OK" : Clancy.IsInstallSelection(settings.Clancy) ? "runtime ausente" : "selecione a pasta";
         ExecutableStatus.Text = $"Clancy: {clancyStatus}  •  game_scarlett_master.exe: {(gameExists ? "OK" : "ausente")}";
         ExecutableStatus.Foreground = (Brush)FindResource(clancyExists && gameExists ? "TextSecondaryBrush" : "StatusErrorBrush");
         RefreshPlayTime(player);
@@ -366,18 +366,19 @@ public partial class MainWindow : Window
     private async Task RefreshClancyPreview(Settings config)
     {
         var request = ++previewRequest;
-        previewRuntime = Clancy.FindRuntime(config.Clancy);
-        ClancyStatus.Text = "Clancy 1.8.4: consultando prévia…";
+        previewState = Clancy.InstallState(config.Clancy);
+        var name = Clancy.DisplayName(config.Clancy);
+        ClancyStatus.Text = $"{name}: consultando prévia…";
         ClancyParameters.Text = PreviewText.ConsoleName(config.Console);
-        if (previewRuntime is null)
+        if (previewState is null)
         {
             if (Clancy.IsInstallSelection(config.Clancy))
             {
-                ClancyStatus.Text = "Clancy 1.8.4: runtime ausente";
+                ClancyStatus.Text = $"{name}: runtime ausente";
                 ClancyParameters.Text = Clancy.MissingRuntimeMessage;
             }
             else
-                ClancyStatus.Text = "Clancy 1.8.4: selecione o launcher";
+                ClancyStatus.Text = $"{name}: selecione a pasta do Clancy";
             return;
         }
         try
@@ -385,16 +386,16 @@ public partial class MainWindow : Window
             var preview = await Task.Run(() => Clancy.ReadDisplayOptions(config.Clancy));
             if (request != previewRequest)
                 return;
-            ClancyStatus.Text = preview is null ? "Clancy 1.8.4: launcher ausente • console alternativo" :
-                "Clancy 1.8.4: prévia --dry-run ativa";
+            ClancyStatus.Text = preview is null ? $"{name}: launcher ausente • console alternativo" :
+                $"{name}: prévia --dry-run ativa";
             if (preview is not null)
-                ClancyParameters.Text = PreviewText.Parameters(preview);
+                ClancyParameters.Text = PreviewText.Parameters(preview, config);
         }
         catch (Exception ex)
         {
             if (request == previewRequest)
             {
-                ClancyStatus.Text = "Clancy 1.8.4: prévia indisponível";
+                ClancyStatus.Text = $"{name}: prévia indisponível";
                 ClancyParameters.Text = ex.Message;
             }
         }
