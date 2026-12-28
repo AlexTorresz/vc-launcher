@@ -248,6 +248,12 @@
                       <TextBlock Text="Restaurar backup" VerticalAlignment="Center"/>
                     </StackPanel>
                   </Button>
+                  <Button Click="ImportSaves" AutomationProperties.Name="Importar saves">
+                    <StackPanel Orientation="Horizontal">
+                      <Path Style="{StaticResource ActionIcon}" Data="M 12,3 V 15 M 7,10 L 12,15 L 17,10 M 4,17 V 19 A 2,2 0 0 0 6,21 H 18 A 2,2 0 0 0 20,19 V 17"/>
+                      <TextBlock Text="Importar saves" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
                   <Button Click="OpenDriveFolder" AutomationProperties.Name="Abrir pasta do Drive">
                     <StackPanel Orientation="Horizontal">
                       <Path Style="{StaticResource ActionIcon}" Data="M 3,7 A 2,2 0 0 1 5,5 H 11 L 13,7 H 19 A 2,2 0 0 1 21,9 V 17 A 2,2 0 0 1 19,19 H 5 A 2,2 0 0 1 3,17 Z"/>

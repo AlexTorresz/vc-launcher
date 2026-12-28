@@ -83,10 +83,7 @@
                      Style="{StaticResource MetaText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
         </DockPanel>
         <CheckBox x:Name="ShareDiscord" Content="Mostrar atividade no Discord" Margin="0,0,0,6"/>
-        <Label Content="Application ID do Discord" Target="{Binding ElementName=DiscordId}"/>
-        <TextBox x:Name="DiscordId" MaxLength="20" Style="{StaticResource PathInput}" Margin="0,0,0,5"
-                 IsEnabled="{Binding IsChecked, ElementName=ShareDiscord}"/>
-        <TextBlock Text="Com o Discord desktop aberto, mostra seu tempo de sessão. O nome do perfil fica privado."
+        <TextBlock Text="Com o Discord desktop aberto, mostra o nome do jogo, a capa e o tempo da sessão. O nome do perfil fica privado."
                    Style="{StaticResource MetaText}" TextWrapping="Wrap"/>
         <TextBlock x:Name="Error" Foreground="{StaticResource StatusErrorBrush}" Visibility="Collapsed" TextWrapping="Wrap"
                    Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"/>

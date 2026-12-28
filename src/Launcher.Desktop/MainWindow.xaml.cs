@@ -520,6 +520,44 @@ public partial class MainWindow : Window
         catch (Exception ex) { SetStatus(ex.Message, "Erro"); }
     }
 
+    private async void ImportSaves(object sender, RoutedEventArgs e)
+    {
+        if (SelectedPlayer is not Player selected)
+            return;
+        try
+        {
+            var start = Directory.Exists(settings.ExistingData) ? settings.ExistingData : "";
+            var picker = new Microsoft.Win32.OpenFolderDialog { Title = "Selecionar a pasta de saves do Clancy", InitialDirectory = start };
+            if (picker.ShowDialog(this) != true)
+                return;
+            var origin = await Task.Run(() => snapshots.InspectSaveSource(picker.FolderName));
+            ModalScrim.Visibility = Visibility.Visible;
+            MessageBoxResult answer;
+            try
+            {
+                answer = MessageBox.Show(this, $"Importar {origin.Files} arquivo(s) ({origin.Bytes / 1048576.0:0.#} MB), última alteração em " +
+                    $"{origin.LastWriteTime:g}, para o perfil {selected.Name}?\n\nOrigem: {origin.Title}\n\n" +
+                    "Os saves atuais deste perfil serão copiados para um backup e continuarão no disco. " +
+                    "Os dados importados entram em uma pasta nova e só são ativados após a verificação SHA-256.",
+                    "Importar saves", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            }
+            finally { ModalScrim.Visibility = Visibility.Collapsed; }
+            if (answer != MessageBoxResult.Yes)
+                return;
+            ImportResult? imported = null;
+            await Work("Copiando e verificando os saves em uma pasta nova…", () =>
+            {
+                using var lease = clancy.Acquire();
+                var current = store.Load();
+                imported = snapshots.Import(current, current.Players.Single(p => p.Id == selected.Id), origin.Title);
+                return ($"{imported.Source.Files} arquivo(s) importados e verificados no perfil {selected.Name}. Os saves anteriores foram preservados.", false);
+            });
+            if (imported is not null)
+                Refresh(imported.Settings, selected.Id);
+        }
+        catch (Exception ex) { SetStatus(ex.Message, "Erro"); }
+    }
+
     private void VerifyDownload(object sender, RoutedEventArgs e)
     {
         if (SelectedPlayer is not Player selected)

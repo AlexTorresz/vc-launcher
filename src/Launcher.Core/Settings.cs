@@ -20,7 +20,6 @@ public sealed record Settings
     public string Cache { get; init; } = "";
     public string DriveFolder { get; init; } = "";
     public bool DiscordPresence { get; init; }
-    public string DiscordApplicationId { get; init; } = "";
     public List<Player> Players { get; init; } = [];
 }
 

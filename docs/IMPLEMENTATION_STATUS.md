@@ -11,7 +11,8 @@
 - O seletor de fotos na criação do perfil mostra as imagens de `assets/profiles` em três colunas, com 76 × 76. O launcher usa `pfp-1.png` por padrão e exibe a foto no seletor de perfis.
 - Um arquivo local em `assets/icons/launcher.ico` personaliza a janela e os atalhos de perfil.
 - A interface e os atalhos registram tempo de jogo por perfil. A contagem começa quando a janela do título hospedada pelo Clancy é detectada e termina com a saída do processo.
-- O Rich Presence é opcional e usa o Application ID configurado para comunicar com o Discord desktop.
+- O Rich Presence é opcional e comunica com o Discord desktop usando o cadastro e a capa fixos do jogo.
+- **Importar saves** copia para o perfil os saves de outra pasta do Clancy, com backup prévio e verificação SHA-256.
 
 ## Base da v1.1
 

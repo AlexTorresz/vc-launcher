@@ -42,7 +42,6 @@ public partial class SettingsWindow : Window
         FallbackConsole.SelectedValue = settings.Console;
         FillDisplayChoices();
         ShareDiscord.IsChecked = settings.DiscordPresence;
-        DiscordId.Text = settings.DiscordApplicationId;
         ClancyPath.TextChanged += (_, _) =>
         {
             PreviewResult.Text = "";
@@ -169,9 +168,6 @@ public partial class SettingsWindow : Window
 
             var drive = DrivePath.Text.Trim();
             var shareDiscord = ShareDiscord.IsChecked == true;
-            var discordId = DiscordId.Text.Trim();
-            if (shareDiscord && !DiscordPresence.IsValidId(discordId))
-                throw new InvalidDataException("Informe um Application ID válido para habilitar a atividade no Discord.");
             if (drive.Length > 0 && (!Path.IsPathFullyQualified(drive) || !Directory.Exists(drive)))
                 throw new IOException("Use caminhos completos. Selecione uma pasta acessível para o Drive.");
 
@@ -183,8 +179,7 @@ public partial class SettingsWindow : Window
                 ExistingData = clancy.Data,
                 Cache = clancy.Cache,
                 DriveFolder = drive,
-                DiscordPresence = shareDiscord,
-                DiscordApplicationId = discordId
+                DiscordPresence = shareDiscord
             };
             DialogResult = true;
         }

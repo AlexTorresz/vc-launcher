@@ -346,8 +346,23 @@ try
     history.Record(second.Id, latest);
     Check(history.Read(second.Id).SequenceEqual(new[] { latest, older }) && history.Read(first.Id).Count == 0,
         "Sessões persistentes, ordenadas e isoladas pelo GUID do perfil");
-    Check(!store.Load().DiscordPresence && !DiscordPresence.IsValidId("1 2") &&
-        DiscordPresence.IsValidId("123456789012345678"), "Discord desativado por padrão e Application ID validado");
+    Check(!store.Load().DiscordPresence && JsonSerializer.Serialize(DiscordPresence.Activity(start)).Contains("large_image"),
+        "Discord desativado por padrão e atividade com a capa do jogo");
+    var played = Path.Combine(root, "jogado no clancy");
+    var playedSave = Path.Combine(played, Store.TitleId, "saves", "a", "slot");
+    Reject<InvalidDataException>(() => snapshots.InspectSaveSource(played), "Importação sem saves é recusada");
+    Directory.CreateDirectory(Path.GetDirectoryName(playedSave)!);
+    File.WriteAllText(playedSave, "progresso novo");
+    var beforeImport = store.Load();
+    var importing = beforeImport.Players.Single(p => p.Id == second.Id);
+    var importResult = snapshots.Import(beforeImport, importing, Path.Combine(played, Store.TitleId, "saves"));
+    var importedData = store.ProfileData(importResult.Settings, importResult.Settings.Players.Single(p => p.Id == second.Id));
+    Check(importResult.Source.Files == 1 && File.ReadAllText(Path.Combine(importedData, Store.TitleId, "saves", "a", "slot")) == "progresso novo" &&
+        File.Exists(Path.Combine(store.ProfileData(beforeImport, importing), Store.TitleId, "saves", "teste-sessao")) && File.Exists(playedSave),
+        "Saves importados em pasta nova, com origem e saves anteriores preservados");
+    Reject<InvalidDataException>(() => snapshots.Import(importResult.Settings, importResult.Settings.Players.Single(p => p.Id == second.Id), importedData),
+        "Importação da própria pasta ativa é recusada");
+    store.Save(beforeImport);
 
     var articles = RockstarNews.Parse("""
         <a href="/newswire/article/a1">Link sem metadados</a>

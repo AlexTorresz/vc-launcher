@@ -11,6 +11,10 @@ public sealed record SnapshotComparison(string LocalSha256, string CopySha256)
     public bool Matches => string.Equals(LocalSha256, CopySha256, StringComparison.Ordinal);
 }
 
+public sealed record SaveSource(string Title, int Files, long Bytes, DateTime LastWriteTime);
+
+public sealed record ImportResult(Settings Settings, SaveSource Source);
+
 public sealed class Snapshots(Store store)
 {
     private const string ManifestName = "manifest.json";
@@ -172,6 +176,86 @@ public sealed class Snapshots(Store store)
         var updated = settings with { Players = settings.Players.Select(p => p.Id == player.Id ? restoredPlayer : p).ToList() };
         store.Save(updated);
         return updated;
+    }
+
+    public static string ResolveSaveSource(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
+            throw new InvalidDataException("Selecione uma pasta de saves.");
+        var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        var candidates = new List<string> { Path.Combine(folder, Store.TitleId), folder };
+        if (Trees.Contains(Path.GetFileName(folder), StringComparer.OrdinalIgnoreCase))
+            candidates.Add(Path.GetDirectoryName(folder)!);
+        return candidates.Find(title => Directory.Exists(Path.Combine(title, "saves"))) ??
+            throw new InvalidDataException("Não encontrei saves nessa pasta. Selecione a pasta data do Clancy (a que contém 7952987A\\saves), a pasta 7952987A ou a pasta saves.");
+    }
+
+    public SaveSource InspectSaveSource(string path)
+    {
+        var title = ResolveSaveSource(path);
+        Store.RejectLinks(title);
+        var files = Trees.SelectMany(tree => Walk(Path.Combine(title, tree))).Take(MaxFiles + 1).ToArray();
+        if (files.Length > MaxFiles)
+            throw new IOException("Há arquivos demais nos dados de save.");
+        var saves = Path.Combine(title, "saves") + Path.DirectorySeparatorChar;
+        if (!files.Any(file => file.StartsWith(saves, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("A pasta saves está vazia. Não há nada para importar.");
+        var details = files.Select(file => new FileInfo(file)).ToArray();
+        var bytes = details.Sum(file => file.Length);
+        if (bytes > MaxExpandedBytes)
+            throw new IOException("Os saves excedem o limite de 4 GB.");
+        return new(title, files.Length, bytes, details.Max(file => file.LastWriteTime));
+    }
+
+    /// <summary>Copia os saves de outra pasta para uma nova e só ativa a cópia depois de conferir o SHA-256.</summary>
+    public ImportResult Import(Settings settings, Player player, string source)
+    {
+        var origin = InspectSaveSource(source);
+        var current = Path.Combine(store.ProfileData(settings, player), Store.TitleId);
+        var importedPlayer = player with { RestoredVersion = Guid.NewGuid() };
+        var destination = store.ProfileData(settings, importedPlayer);
+        if (Store.Overlap(origin.Title, current) || Store.Overlap(origin.Title, destination))
+            throw new InvalidDataException("A pasta escolhida já é a de saves ativos deste perfil. Selecione a pasta usada pelo Clancy.");
+        Store.RejectLinks(destination);
+        if (Directory.Exists(destination))
+            throw new IOException("O destino da importação já existe.");
+        Create(settings, player);
+        var title = Path.Combine(destination, Store.TitleId);
+        try
+        {
+            Directory.CreateDirectory(title);
+            var hashes = new Dictionary<string, string>();
+            long total = 0;
+            foreach (var file in Trees.SelectMany(tree => Walk(Path.Combine(origin.Title, tree))))
+            {
+                var name = Path.GetRelativePath(origin.Title, file).Replace('\\', '/');
+                var parts = name.Split('/');
+                if (parts.Length < 2 || parts.Any(UnsafePart) || hashes.ContainsKey(name))
+                    throw new InvalidDataException("A pasta contém um nome de arquivo que não pode ser importado.");
+                using var input = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+                total = checked(total + input.Length);
+                if (hashes.Count >= MaxFiles || total > MaxExpandedBytes)
+                    throw new IOException("Os saves excedem o limite de importação.");
+                using var output = (FileStream)OpenNew(title, parts);
+                hashes.Add(name, CopyAndHash(input, output, input.Length));
+                output.Flush(true);
+            }
+            foreach (var (name, hash) in hashes)
+                if (!string.Equals(Sha256(Path.Combine(title, Path.Combine(name.Split('/')))), hash, StringComparison.Ordinal))
+                    throw new InvalidDataException("A cópia importada diverge da origem. Tente novamente.");
+            if (hashes.Count != origin.Files)
+                throw new InvalidDataException("Os arquivos mudaram durante a importação. Feche o Clancy e tente novamente.");
+            CopyPreferences(current, title);
+        }
+        catch
+        {
+            try { Directory.Delete(destination, recursive: true); }
+            catch (IOException) { }
+            throw;
+        }
+        var updated = settings with { Players = settings.Players.Select(p => p.Id == player.Id ? importedPlayer : p).ToList() };
+        store.Save(updated);
+        return new(updated, origin);
     }
 
     public static void CopyPreferences(string sourceTitle, string destinationTitle)

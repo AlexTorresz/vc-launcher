@@ -166,11 +166,20 @@ public sealed class Clancy(Store store)
         using var output = File.Open(log + ".out.log", FileMode.CreateNew);
         using var errors = File.Open(log + ".err.log", FileMode.CreateNew);
         using var process = Process.Start(info) ?? throw new IOException("Falha ao iniciar o Clancy.");
+        var startedAt = DateTimeOffset.UtcNow;
         var stdout = process.StandardOutput.BaseStream.CopyToAsync(output);
         var stderr = process.StandardError.BaseStream.CopyToAsync(errors);
         var gameExit = preview?.DisplayOptions.Native == true
             ? NativeEngine.WaitForExitAsync(process, info.FileName) : ExitCodeAsync(process);
-        var session = await TrackPlayAsync(process, gameExit, settings);
+        using var stopPresence = new CancellationTokenSource();
+        var presence = settings.DiscordPresence ? DiscordPresence.RunAsync(startedAt, stopPresence.Token) : Task.CompletedTask;
+        PlaySession? session;
+        try { session = await TrackPlayAsync(process, gameExit); }
+        finally
+        {
+            await stopPresence.CancelAsync();
+            await presence;
+        }
         string? historyError = null;
         if (session is not null)
         {
@@ -199,7 +208,7 @@ public sealed class Clancy(Store store)
         return process.ExitCode;
     }
 
-    private static async Task<PlaySession?> TrackPlayAsync(Process process, Task gameExit, Settings settings)
+    private static async Task<PlaySession?> TrackPlayAsync(Process process, Task gameExit)
     {
         // Clancy runs the title inside its own process. The visible window separates play from early startup failures.
         while (!gameExit.IsCompleted)
@@ -209,17 +218,7 @@ public sealed class Clancy(Store store)
             {
                 var startedAt = DateTimeOffset.UtcNow;
                 var timer = Stopwatch.StartNew();
-                using var stopPresence = new CancellationTokenSource();
-                var presence = settings.DiscordPresence && DiscordPresence.IsValidId(settings.DiscordApplicationId)
-                    ? DiscordPresence.RunAsync(settings.DiscordApplicationId, startedAt, stopPresence.Token)
-                    : Task.CompletedTask;
-                try { await gameExit; }
-                finally
-                {
-                    timer.Stop();
-                    await stopPresence.CancelAsync();
-                    await presence;
-                }
+                await gameExit;
                 return new(startedAt, timer.Elapsed);
             }
             await Task.WhenAny(gameExit, Task.Delay(250));
