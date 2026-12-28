@@ -348,21 +348,48 @@ try
         "Sessões persistentes, ordenadas e isoladas pelo GUID do perfil");
     Check(!store.Load().DiscordPresence && JsonSerializer.Serialize(DiscordPresence.Activity(start)).Contains("large_image"),
         "Discord desativado por padrão e atividade com a capa do jogo");
-    var played = Path.Combine(root, "jogado no clancy");
-    var playedSave = Path.Combine(played, Store.TitleId, "saves", "a", "slot");
-    Reject<InvalidDataException>(() => snapshots.InspectSaveSource(played), "Importação sem saves é recusada");
-    Directory.CreateDirectory(Path.GetDirectoryName(playedSave)!);
-    File.WriteAllText(playedSave, "progresso novo");
-    var beforeImport = store.Load();
-    var importing = beforeImport.Players.Single(p => p.Id == second.Id);
-    var importResult = snapshots.Import(beforeImport, importing, Path.Combine(played, Store.TitleId, "saves"));
-    var importedData = store.ProfileData(importResult.Settings, importResult.Settings.Players.Single(p => p.Id == second.Id));
-    Check(importResult.Source.Files == 1 && File.ReadAllText(Path.Combine(importedData, Store.TitleId, "saves", "a", "slot")) == "progresso novo" &&
-        File.Exists(Path.Combine(store.ProfileData(beforeImport, importing), Store.TitleId, "saves", "teste-sessao")) && File.Exists(playedSave),
-        "Saves importados em pasta nova, com origem e saves anteriores preservados");
-    Reject<InvalidDataException>(() => snapshots.Import(importResult.Settings, importResult.Settings.Players.Single(p => p.Id == second.Id), importedData),
-        "Importação da própria pasta ativa é recusada");
-    store.Save(beforeImport);
+    // Importação de saves jogados diretamente pelo Clancy (dados sintéticos, loja separada)
+    var importStore = new Store(Path.Combine(root, "importação"), Path.Combine(root, "local-importação"));
+    var importer = new Snapshots(importStore);
+    var carla = new Player(Guid.NewGuid(), "Carla");
+    var importSettings = settings with { Players = [first, carla] };
+    importStore.Save(importSettings);
+    var carlaTitle = Path.Combine(importStore.ProfileData(importSettings, carla), Store.TitleId);
+    Directory.CreateDirectory(Path.Combine(carlaTitle, "saves"));
+    File.WriteAllText(Path.Combine(carlaTitle, "saves", "antigo"), "save antigo da Carla");
+    var directData = Path.Combine(root, "clancy direto");
+    var directTitle = Path.Combine(directData, Store.TitleId);
+    Directory.CreateDirectory(Path.Combine(directTitle, "saves", "slot"));
+    Directory.CreateDirectory(Path.Combine(directTitle, "storage"));
+    File.WriteAllText(Path.Combine(directTitle, "saves", "slot", "progresso"), "jogado direto no Clancy");
+    File.WriteAllText(Path.Combine(directTitle, "storage", "cache"), "storage direto");
+    Check(Snapshots.ResolveSaveSource(directData) == directTitle && Snapshots.ResolveSaveSource(directTitle) == directTitle &&
+        Snapshots.ResolveSaveSource(Path.Combine(directTitle, "saves")) == directTitle &&
+        Snapshots.ResolveSaveSource(Path.Combine(directTitle, "storage")) == directTitle,
+        "Importação aceita pasta data, pasta do título, saves ou storage");
+    var inspected = importer.InspectSaveSource(directData);
+    Check(inspected.Files == 2 && inspected.Bytes == "jogado direto no Clancy".Length + "storage direto".Length,
+        "Importação resume arquivos e tamanho antes de confirmar");
+    Reject<InvalidDataException>(() => importer.Import(importSettings, carla, Path.Combine(root, "inexistente")), "Importação rejeita pasta sem saves");
+    var emptyData = Path.Combine(root, "vazio", Store.TitleId, "saves");
+    Directory.CreateDirectory(emptyData);
+    Reject<InvalidDataException>(() => importer.Import(importSettings, carla, emptyData), "Importação rejeita saves vazios");
+    Reject<InvalidDataException>(() => importer.Import(importSettings, first, settings.ExistingData),
+        "Importação rejeita a pasta ativa do próprio perfil");
+    Check(importStore.Load().Players[1] == carla, "Importação recusada mantém o perfil ativo");
+    var imported = importer.Import(importSettings, carla, directData);
+    var importedPlayer = imported.Settings.Players[1];
+    var importedTitle = Path.Combine(importStore.ProfileData(imported.Settings, importedPlayer), Store.TitleId);
+    Check(importedPlayer.RestoredVersion is not null && importStore.Load().Players[1] == importedPlayer && imported.Source.Files == 2 &&
+        File.ReadAllText(Path.Combine(importedTitle, "saves", "slot", "progresso")) == "jogado direto no Clancy" &&
+        File.ReadAllText(Path.Combine(importedTitle, "storage", "cache")) == "storage direto" &&
+        File.ReadAllText(Path.Combine(directTitle, "saves", "slot", "progresso")) == "jogado direto no Clancy",
+        "Importação verifica a cópia, ativa a pasta nova e mantém a origem intacta");
+    Check(File.ReadAllText(Path.Combine(carlaTitle, "saves", "antigo")) == "save antigo da Carla" &&
+        importer.ListLocal(carla).Count == 1, "Importação preserva a pasta anterior e cria backup dos saves atuais");
+    var importedBackup = importer.Create(imported.Settings, importedPlayer);
+    Check(importedBackup is not null && importer.Create(imported.Settings, importedPlayer) == importedBackup,
+        "Perfil importado gera backup verificável");
 
     var articles = RockstarNews.Parse("""
         <a href="/newswire/article/a1">Link sem metadados</a>
