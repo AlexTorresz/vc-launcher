@@ -10,8 +10,9 @@ internal sealed class ClancyPreview
     private readonly Dictionary<string, string> environment = new(StringComparer.OrdinalIgnoreCase);
     private string? console;
     private string? streamBudget;
+    private string? nativeProgram;
 
-    public ClancyDisplayOptions DisplayOptions => new(console!, DisplayOption("RESOLUTION", "resolution"),
+    public ClancyDisplayOptions DisplayOptions => new(console!, nativeProgram is not null, DisplayOption("RESOLUTION", "resolution"),
         DisplayOption("DISPLAY_MODE", "display_mode"), DisplayOption("UPSCALER", "upscaler"));
 
     private string? DisplayOption(string variable, string option) =>
@@ -50,6 +51,7 @@ internal sealed class ClancyPreview
     {
         var preview = new ClancyPreview();
         var prefix = runtime + " run ";
+        var native = NativeEngine.ProgramFor(runtime);
         foreach (var line in output.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
             if (line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
@@ -64,6 +66,12 @@ internal sealed class ClancyPreview
                 if (options.Length == 3 && options[1] == "--stream-budget" &&
                     int.TryParse(options[2], out var budget) && budget is >= 2000 and <= 16000)
                     preview.streamBudget = options[2];
+                continue;
+            }
+            // Desde o Clancy 3, o motor nativo tem outro programa, que recebe tudo por variáveis de ambiente.
+            if (string.Equals(line, native, StringComparison.OrdinalIgnoreCase))
+            {
+                preview.nativeProgram = native;
                 continue;
             }
             if (line.StartsWith("CLANCY_", StringComparison.OrdinalIgnoreCase) && Pair(line) is var (key, value) &&
@@ -87,18 +95,42 @@ internal sealed class ClancyPreview
                 break;
             }
         }
+        if (preview.nativeProgram is not null)
+            preview.UseNativeOptions();
         if (preview.console is null || !preview.environment.ContainsKey("CLANCY_DATA_DIR"))
             throw new InvalidDataException("O launcher do Clancy não retornou uma prévia de execução reconhecida.");
         return preview;
     }
 
+    // A prévia não mostra HDR e modo de janela como o motor nativo os lê: no settings.ini, com nomes próprios.
+    private void UseNativeOptions()
+    {
+        console = environment.GetValueOrDefault("CLANCY_CONSOLE") is "series-s" or "series-x"
+            ? environment["CLANCY_CONSOLE"] : null;
+        if (!values.TryGetValue("menu_style.ini", out var menu))
+            return;
+        if (!values.TryGetValue("settings.ini", out var settings))
+            values["settings.ini"] = settings = new(StringComparer.OrdinalIgnoreCase);
+        settings["hdr"] = menu.GetValueOrDefault("output") == "1" ? "on" : "off";
+        settings["display_mode"] = menu.GetValueOrDefault("display_mode") == "windowed" ? "windowed" : "borderless";
+    }
+
     public void Apply(ProcessStartInfo info, string sourceTitle, bool originalData)
     {
-        info.ArgumentList[^1] = console!;
-        if (streamBudget is not null)
+        if (nativeProgram is not null)
         {
-            info.ArgumentList.Add("--stream-budget");
-            info.ArgumentList.Add(streamBudget);
+            info.FileName = nativeProgram;
+            info.WorkingDirectory = Path.GetDirectoryName(nativeProgram)!;
+            info.ArgumentList.Clear();
+        }
+        else
+        {
+            info.ArgumentList[^1] = console!;
+            if (streamBudget is not null)
+            {
+                info.ArgumentList.Add("--stream-budget");
+                info.ArgumentList.Add(streamBudget);
+            }
         }
         info.Environment.Remove("CLANCY_DISPLAY_SIZE");
         var files = Resolve(sourceTitle, pendingOnly: originalData);
@@ -153,20 +185,27 @@ internal sealed class ClancyPreview
             {
                 current.TryGetValue(key, out var currentValue);
                 var previous = written.GetValueOrDefault($"{scope}.{key}");
-                if (currentValue is not null && (previous == value || previous is null && currentValue == value))
+                var untouched = nativeProgram is not null && previous is null && scope == "settings" &&
+                    (key, value) is (("hdr", "off") or ("display_mode", "borderless"));
+                if (currentValue is not null && (previous == value || previous is null && currentValue == value || untouched))
                 {
                     if (!pendingOnly)
                         updated[key] = currentValue;
                 }
                 else
+                {
                     updated[key] = value;
+                    // O motor nativo lê primeiro a sua própria linha de VSync, quando ela existe.
+                    if (nativeProgram is not null && key == "vsync" && current.ContainsKey("sync_interval"))
+                        updated["sync_interval"] = value == "on" ? "1" : "default";
+                }
             }
             files[file] = updated;
         }
         return files;
     }
 
-    private static void ApplyOptionsAsEnvironment(ProcessStartInfo info, Dictionary<string, Dictionary<string, string>> files)
+    private void ApplyOptionsAsEnvironment(ProcessStartInfo info, Dictionary<string, Dictionary<string, string>> files)
     {
         var names = new Dictionary<string, string>
         {
@@ -174,12 +213,14 @@ internal sealed class ClancyPreview
             ["upscaler"] = "UPSCALER", ["upscaler_sharpening"] = "SHARPENING",
             ["frame_generation"] = "FRAME_GENERATION", ["frame_generator"] = "FRAME_GENERATOR",
             ["exposure"] = "EXPOSURE", ["texture_detail"] = "TEXTURE_DETAIL", ["first_person"] = "FIRST_PERSON",
-            ["output"] = "HDR", ["display_mode"] = "DISPLAY_MODE", ["fg_backend"] = "FG_BACKEND",
+            ["output"] = "HDR", ["hdr"] = "HDR", ["display_mode"] = "DISPLAY_MODE", ["fg_backend"] = "FG_BACKEND",
             ["prompts"] = "PROMPTS", ["controls"] = "CONTROLS", ["ds_triggers"] = "DS_TRIGGERS",
             ["perf_overlay"] = "PERF_OVERLAY"
         };
-        foreach (var (key, value) in files.Values.SelectMany(entries => entries))
+        foreach (var (file, key, value) in files.SelectMany(entry => entry.Value.Select(option => (entry.Key, option.Key, option.Value))))
         {
+            if (nativeProgram is not null && file == "menu_style.ini" && key is ("output" or "display_mode"))
+                continue;
             if (key == "upscaler_mode")
             {
                 var scale = value switch

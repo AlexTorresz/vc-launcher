@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Globalization;
 using System.IO.Pipes;
 using System.Text.Json;
 
@@ -13,10 +12,14 @@ public static class DiscordPresence
     private const int Ping = 3;
     private const int Pong = 4;
 
-    public static bool IsValidId(string? value) =>
-        ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0;
+    // O cadastro "Grand Theft Auto VI" do Discord e a capa do jogo, iguais para todos os perfis.
+    private const string ApplicationId = "1445160676522856458";
+    private const string Cover = "https://store-images.s-microsoft.com/image/apps.182.14542422611289128.2df5f2de-8c5b-4180-adca-60031b66133a.ebf16897-415f-430c-8b57-c4cebc0b424d?w=512&h=512";
 
-    internal static async Task RunAsync(string applicationId, DateTimeOffset start, CancellationToken stop)
+    internal static object Activity(DateTimeOffset start) =>
+        new { type = 0, timestamps = new { start = start.ToUnixTimeSeconds() }, assets = new { large_image = Cover } };
+
+    internal static async Task RunAsync(DateTimeOffset start, CancellationToken stop)
     {
         while (!stop.IsCancellationRequested)
         {
@@ -24,7 +27,7 @@ public static class DiscordPresence
             {
                 using var pipe = await ConnectAsync(stop);
                 if (pipe is not null)
-                    await PublishAsync(pipe, applicationId, start, stop);
+                    await PublishAsync(pipe, start, stop);
                 await Task.Delay(TimeSpan.FromSeconds(5), stop);
             }
             catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
@@ -54,13 +57,13 @@ public static class DiscordPresence
         return null;
     }
 
-    private static async Task PublishAsync(Stream pipe, string applicationId, DateTimeOffset start, CancellationToken stop)
+    private static async Task PublishAsync(Stream pipe, DateTimeOffset start, CancellationToken stop)
     {
         using (var handshakeTimeout = CancellationTokenSource.CreateLinkedTokenSource(stop))
         {
             handshakeTimeout.CancelAfter(TimeSpan.FromSeconds(2));
             var token = handshakeTimeout.Token;
-            await WriteAsync(pipe, Handshake, JsonSerializer.SerializeToUtf8Bytes(new { v = 1, client_id = applicationId }), token);
+            await WriteAsync(pipe, Handshake, JsonSerializer.SerializeToUtf8Bytes(new { v = 1, client_id = ApplicationId }), token);
             var (opcode, payload) = await ReadAsync(pipe, token);
             if (opcode != Frame)
                 return;
@@ -73,8 +76,7 @@ public static class DiscordPresence
 
         try
         {
-            var activity = new { type = 0, details = "Jogando GTA VI", timestamps = new { start = start.ToUnixTimeSeconds() } };
-            await SetActivityAsync(pipe, activity, stop);
+            await SetActivityAsync(pipe, Activity(start), stop);
             while (true)
             {
                 var (opcode, payload) = await ReadAsync(pipe, stop);

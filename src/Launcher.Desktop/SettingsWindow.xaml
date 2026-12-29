@@ -12,13 +12,27 @@
       <StackPanel Margin="24,18,24,20">
         <TextBlock Text="Caminhos dos executáveis, pastas de dados e opções de execução"
                    Style="{StaticResource MetaText}" Margin="0,0,0,16"/>
-        <Label Content="Launcher oficial do Clancy (Clancy Launcher.exe)" Target="{Binding ElementName=ClancyPath}"/>
+        <Grid Margin="0,0,0,4">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+          <StackPanel Margin="0,0,16,0">
+            <Label Content="Monitor" Target="{Binding ElementName=MonitorChoice}"/>
+            <ComboBox x:Name="MonitorChoice" SelectedValuePath="Tag"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1">
+            <Label Content="Resolução de render" Target="{Binding ElementName=ResolutionChoice}"/>
+            <ComboBox x:Name="ResolutionChoice" SelectedValuePath="Tag"/>
+          </StackPanel>
+        </Grid>
+        <TextBlock Text="Valem para todos os perfis nas sessões abertas por este launcher e têm prioridade sobre o Clancy Launcher."
+                   Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="0,4,0,16"/>
+        <Label Content="Pasta do Clancy" Target="{Binding ElementName=ClancyPath}"/>
         <DockPanel Margin="0,0,0,12">
           <Button DockPanel.Dock="Right" Content="Procurar" Style="{StaticResource DialogButton}"
                   Tag="{Binding ElementName=ClancyPath}" Click="Browse" Margin="8,0,0,0"
-                  AutomationProperties.Name="Procurar Clancy Launcher.exe"/>
+                  AutomationProperties.Name="Procurar Pasta do Clancy"/>
           <TextBox x:Name="ClancyPath" Style="{StaticResource PathInput}"/>
         </DockPanel>
+        <TextBlock x:Name="ClancyLocations" Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="0,0,0,12"/>
         <TextBlock x:Name="ClancyRuntimeStatus" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed"
                    Foreground="{StaticResource StatusErrorBrush}" AutomationProperties.LiveSetting="Polite"/>
         <Label Target="{Binding ElementName=GamePath}">
@@ -29,20 +43,6 @@
                   Tag="{Binding ElementName=GamePath}" Click="Browse" Margin="8,0,0,0"
                   AutomationProperties.Name="Procurar Executável do jogo (game_scarlett_master.exe)"/>
           <TextBox x:Name="GamePath" Style="{StaticResource PathInput}"/>
-        </DockPanel>
-        <Label Content="Pasta data do Clancy" Target="{Binding ElementName=ExistingPath}"/>
-        <DockPanel Margin="0,0,0,12">
-          <Button DockPanel.Dock="Right" Content="Procurar" Style="{StaticResource DialogButton}"
-                  Tag="{Binding ElementName=ExistingPath}" Click="Browse" Margin="8,0,0,0"
-                  AutomationProperties.Name="Procurar Pasta data do Clancy"/>
-          <TextBox x:Name="ExistingPath" Style="{StaticResource PathInput}"/>
-        </DockPanel>
-        <Label Content="Pasta de cache local do Clancy" Target="{Binding ElementName=CachePath}"/>
-        <DockPanel Margin="0,0,0,12">
-          <Button DockPanel.Dock="Right" Content="Procurar" Style="{StaticResource DialogButton}"
-                  Tag="{Binding ElementName=CachePath}" Click="Browse" Margin="8,0,0,0"
-                  AutomationProperties.Name="Procurar Pasta de cache local do Clancy"/>
-          <TextBox x:Name="CachePath" Style="{StaticResource PathInput}"/>
         </DockPanel>
         <Label Content="Pasta no Meu Drive (opcional)" Target="{Binding ElementName=DrivePath}"/>
         <DockPanel Margin="0,0,0,12">
@@ -58,7 +58,7 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <Border Style="{StaticResource InfoPanel}" Margin="0,0,16,0">
               <StackPanel>
-                <TextBlock FontWeight="Medium">Integração com Clancy 1.8.4 (<Run FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource AccentPrimaryBrush}">--dry-run</Run>)</TextBlock>
+                <TextBlock FontWeight="Medium">Integração com <Run x:Name="ClancyName" Text="Clancy"/> (<Run FontFamily="{StaticResource MonoFont}" Foreground="{StaticResource AccentPrimaryBrush}">--dry-run</Run>)</TextBlock>
                 <TextBlock Text="A prévia lê as opções salvas no launcher original. A execução usa a pasta de saves do perfil selecionado."
                            Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="0,4,0,8"/>
                 <Button x:Name="ReadPreview" Content="Ler prévia" Style="{StaticResource DialogButton}" HorizontalAlignment="Left" Click="ReadClancyPreview"/>
@@ -83,10 +83,7 @@
                      Style="{StaticResource MetaText}" TextWrapping="Wrap" VerticalAlignment="Center"/>
         </DockPanel>
         <CheckBox x:Name="ShareDiscord" Content="Mostrar atividade no Discord" Margin="0,0,0,6"/>
-        <Label Content="Application ID do Discord" Target="{Binding ElementName=DiscordId}"/>
-        <TextBox x:Name="DiscordId" MaxLength="20" Style="{StaticResource PathInput}" Margin="0,0,0,5"
-                 IsEnabled="{Binding IsChecked, ElementName=ShareDiscord}"/>
-        <TextBlock Text="Com o Discord desktop aberto, mostra seu tempo de sessão. O nome do perfil fica privado."
+        <TextBlock Text="Com o Discord desktop aberto, mostra o nome do jogo, a capa e o tempo da sessão. O nome do perfil fica privado."
                    Style="{StaticResource MetaText}" TextWrapping="Wrap"/>
         <TextBlock x:Name="Error" Foreground="{StaticResource StatusErrorBrush}" Visibility="Collapsed" TextWrapping="Wrap"
                    Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"/>

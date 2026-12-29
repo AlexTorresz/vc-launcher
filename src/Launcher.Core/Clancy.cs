@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Launcher.Core;
 
-public sealed record ClancyDisplayOptions(string Console, string? Resolution, string? DisplayMode, string? Upscaler);
+public sealed record ClancyDisplayOptions(string Console, bool Native, string? Resolution, string? DisplayMode, string? Upscaler);
 
 public sealed record SessionResult(int ExitCode, string? LocalBackup, int DriveCopies, string? BackupError, string? DriveError)
 {
@@ -44,6 +44,26 @@ public sealed class Clancy(Store store)
         return File.Exists(runtime) ? runtime : null;
     }
 
+    /// <summary>A versão instalada, do arquivo VERSION que acompanha o Clancy.</summary>
+    public static string? ReadVersion(string? selection)
+    {
+        if (!IsInstallSelection(selection))
+            return null;
+        try
+        {
+            var version = File.ReadLines(Path.Combine(PackageRoot(selection!), "VERSION")).FirstOrDefault()?.Trim();
+            return version is { Length: > 0 and <= 32 } ? version : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    public static string DisplayName(string? selection) =>
+        ReadVersion(selection) is { } version ? $"Clancy {version}" : "Clancy";
+
+    /// <summary>Muda quando o Clancy é atualizado ou quando suas opções são salvas.</summary>
+    public static string? InstallState(string selection) => FindRuntime(selection) is not { } runtime ? null :
+        $"{runtime}|{ReadVersion(selection)}|{File.GetLastWriteTimeUtc(Path.Combine(PackageRoot(selection), "launcher.ini")).Ticks}";
+
     public static ClancyDisplayOptions? ReadDisplayOptions(string selection)
     {
         if (string.IsNullOrWhiteSpace(selection))
@@ -68,13 +88,13 @@ public sealed class Clancy(Store store)
         catch (IOException ex) { throw new IOException("O launcher já está executando o jogo ou gerenciando dados.", ex); }
         try
         {
-            foreach (var name in new[] { "clancy", "game_scarlett_master" })
+            foreach (var name in new[] { "clancy", "clancy-game", "game_scarlett_master" })
             {
                 var processes = Process.GetProcessesByName(name);
                 foreach (var process in processes)
                     process.Dispose();
                 if (processes.Length > 0)
-                    throw new IOException("Feche o jogo e o processo clancy.exe antes de continuar.");
+                    throw new IOException("Feche o jogo e os processos clancy.exe e clancy-game.exe antes de continuar.");
             }
             return lease;
         }
@@ -89,7 +109,7 @@ public sealed class Clancy(Store store)
         ValidateExecutable(settings.Game, "game_scarlett_master.exe");
         var data = store.ProfileData(settings, player);
         if (!Path.IsPathFullyQualified(settings.Cache))
-            throw new InvalidDataException("Selecione a pasta local de cache do Clancy.");
+            throw new InvalidDataException("Selecione a pasta do Clancy em Configurações para localizar o cache.");
         var cache = Path.GetFullPath(settings.Cache);
         Store.RejectLinks(data);
         Store.RejectLinks(cache);
@@ -116,6 +136,9 @@ public sealed class Clancy(Store store)
         info.Environment["CLANCY_DISPLAY_SIZE"] = "host";
         if (preview is not null)
             preview.Apply(info, SourceTitle(settings), IsOriginal(player));
+        Displays.Apply(info.Environment, settings, Displays.List);
+        if (preview?.DisplayOptions.Native == true)
+            NativeEngine.RequireReady(info.FileName, settings.Game, ReadVersion(settings.Clancy));
         return info;
     }
 
@@ -143,10 +166,20 @@ public sealed class Clancy(Store store)
         using var output = File.Open(log + ".out.log", FileMode.CreateNew);
         using var errors = File.Open(log + ".err.log", FileMode.CreateNew);
         using var process = Process.Start(info) ?? throw new IOException("Falha ao iniciar o Clancy.");
+        var startedAt = DateTimeOffset.UtcNow;
         var stdout = process.StandardOutput.BaseStream.CopyToAsync(output);
         var stderr = process.StandardError.BaseStream.CopyToAsync(errors);
-        var gameExit = process.WaitForExitAsync();
-        var session = await TrackPlayAsync(process, gameExit, settings);
+        var gameExit = preview?.DisplayOptions.Native == true
+            ? NativeEngine.WaitForExitAsync(process, info.FileName) : ExitCodeAsync(process);
+        using var stopPresence = new CancellationTokenSource();
+        var presence = settings.DiscordPresence ? DiscordPresence.RunAsync(startedAt, stopPresence.Token) : Task.CompletedTask;
+        PlaySession? session;
+        try { session = await TrackPlayAsync(process, gameExit); }
+        finally
+        {
+            await stopPresence.CancelAsync();
+            await presence;
+        }
         string? historyError = null;
         if (session is not null)
         {
@@ -166,10 +199,16 @@ public sealed class Clancy(Store store)
         try { copies = backups.Export(settings, player); }
         catch (Exception ex) { driveError = ex.Message; }
         await Task.WhenAll(stdout, stderr);
-        return new(process.ExitCode, backup, copies, backupError, driveError) { HistoryError = historyError };
+        return new(await gameExit, backup, copies, backupError, driveError) { HistoryError = historyError };
     }
 
-    private static async Task<PlaySession?> TrackPlayAsync(Process process, Task gameExit, Settings settings)
+    private static async Task<int> ExitCodeAsync(Process process)
+    {
+        await process.WaitForExitAsync();
+        return process.ExitCode;
+    }
+
+    private static async Task<PlaySession?> TrackPlayAsync(Process process, Task gameExit)
     {
         // Clancy runs the title inside its own process. The visible window separates play from early startup failures.
         while (!gameExit.IsCompleted)
@@ -179,17 +218,7 @@ public sealed class Clancy(Store store)
             {
                 var startedAt = DateTimeOffset.UtcNow;
                 var timer = Stopwatch.StartNew();
-                using var stopPresence = new CancellationTokenSource();
-                var presence = settings.DiscordPresence && DiscordPresence.IsValidId(settings.DiscordApplicationId)
-                    ? DiscordPresence.RunAsync(settings.DiscordApplicationId, startedAt, stopPresence.Token)
-                    : Task.CompletedTask;
-                try { await gameExit; }
-                finally
-                {
-                    timer.Stop();
-                    await stopPresence.CancelAsync();
-                    await presence;
-                }
+                await gameExit;
                 return new(startedAt, timer.Elapsed);
             }
             await Task.WhenAny(gameExit, Task.Delay(250));
@@ -211,7 +240,7 @@ public sealed class Clancy(Store store)
         if (FindRuntime(selection) is { } runtime)
             return runtime;
         throw new FileNotFoundException(IsInstallSelection(selection) ? MissingRuntimeMessage :
-            $"Selecione {LauncherName} em Configurações.");
+            "Selecione a pasta do Clancy em Configurações.");
     }
 
     private static bool IsNamed(string path, string name) =>

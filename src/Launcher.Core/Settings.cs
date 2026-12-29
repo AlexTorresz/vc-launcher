@@ -14,11 +14,12 @@ public sealed record Settings
     public string Clancy { get; init; } = "";
     public string Game { get; init; } = "";
     public string Console { get; init; } = "series-s";
+    public string Monitor { get; init; } = "";
+    public string Resolution { get; init; } = "";
     public string ExistingData { get; init; } = "";
     public string Cache { get; init; } = "";
     public string DriveFolder { get; init; } = "";
     public bool DiscordPresence { get; init; }
-    public string DiscordApplicationId { get; init; } = "";
     public List<Player> Players { get; init; } = [];
 }
 
@@ -90,6 +91,7 @@ public sealed class Store(string home, string? localRoot = null)
     private static void Validate(Settings settings)
     {
         if (settings.Version != 1 || settings.Console is not ("series-s" or "series-x") ||
+            !Displays.IsValidMonitor(settings.Monitor) || !Displays.IsValidResolution(settings.Resolution) ||
             settings.Players is null || settings.Players.Any(p => p is null || p.Id == Guid.Empty ||
                 string.IsNullOrWhiteSpace(p.Name) || p.Name.Length > 48 || p.RestoredVersion == Guid.Empty || p.Avatar < 1) ||
             settings.Players.Select(p => p.Id).Distinct().Count() != settings.Players.Count ||
@@ -102,7 +104,7 @@ public sealed class Store(string home, string? localRoot = null)
     {
         if (player.UseExistingData && player.RestoredVersion is null)
             return Path.IsPathFullyQualified(settings.ExistingData) ? Path.GetFullPath(settings.ExistingData)
-                : throw new InvalidDataException("Selecione a pasta existente de dados do Clancy.");
+                : throw new InvalidDataException("Selecione a pasta do Clancy em Configurações para localizar os saves.");
         var root = Path.Combine(LocalRoot, "profiles", player.Id.ToString("N"));
         return player.RestoredVersion is Guid version ? Path.Combine(root, version.ToString("N")) : Path.Combine(root, "data");
     }

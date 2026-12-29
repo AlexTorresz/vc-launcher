@@ -11,9 +11,14 @@ internal static class PreviewText
 {
     public static string ConsoleName(string console) => console == "series-x" ? "Series X" : "Series S";
 
-    public static string Parameters(ClancyDisplayOptions options) => string.Join(" • ", new[]
+    public static string Parameters(ClancyDisplayOptions options, Settings settings) => string.Join(" • ", new[]
     {
-        ConsoleName(options.Console), options.Resolution, options.DisplayMode, options.Upscaler
+        ConsoleName(options.Console), options.Native ? "Motor nativo" : "Motor normal", settings.Resolution switch
+        {
+            "" => options.Resolution, Displays.MonitorSize => "resolução do monitor", var size => size
+        },
+        settings.Monitor switch { "" => null, Displays.Primary => "monitor principal", var device => device.Replace(@"\\.\", "") },
+        options.DisplayMode, options.Upscaler
     }.Where(value => !string.IsNullOrWhiteSpace(value) &&
         !string.Equals(value, "default", StringComparison.OrdinalIgnoreCase)));
 }
@@ -31,14 +36,12 @@ public partial class SettingsWindow : Window
         this.settings = settings;
         this.store = store;
         MaxHeight = Math.Min(MaxHeight, SystemParameters.WorkArea.Height);
-        ClancyPath.Text = settings.Clancy;
+        ClancyPath.Text = ClancyFolder.Find(settings.Clancy)?.Root ?? settings.Clancy;
         GamePath.Text = settings.Game;
-        ExistingPath.Text = settings.ExistingData;
-        CachePath.Text = settings.Cache;
         DrivePath.Text = settings.DriveFolder;
         FallbackConsole.SelectedValue = settings.Console;
+        FillDisplayChoices();
         ShareDiscord.IsChecked = settings.DiscordPresence;
-        DiscordId.Text = settings.DiscordApplicationId;
         ClancyPath.TextChanged += (_, _) =>
         {
             PreviewResult.Text = "";
@@ -47,6 +50,41 @@ public partial class SettingsWindow : Window
         Activated += (_, _) => RefreshRuntimeStatus();
         RefreshRuntimeStatus();
     }
+
+    private void FillDisplayChoices()
+    {
+        var displays = Displays.List();
+        AddChoice(MonitorChoice, "", "Usar a opção do Clancy");
+        AddChoice(MonitorChoice, Displays.Primary, "O principal (o que o Windows escolhe)");
+        for (var i = 0; i < displays.Count; i++)
+        {
+            var display = displays[i];
+            AddChoice(MonitorChoice, display.Device, $"Monitor {i + 1}: {display.Width} × {display.Height}, {display.Hz} Hz" +
+                (display.Name.Length > 0 ? $", {display.Name}" : "") + (display.Primary ? " (principal)" : ""));
+        }
+        if (settings.Monitor.Length > 0 && settings.Monitor != Displays.Primary && displays.All(d => d.Device != settings.Monitor))
+            AddChoice(MonitorChoice, settings.Monitor, $"{settings.Monitor.Replace(@"\\.\", "")} (desconectado)");
+        MonitorChoice.SelectedValue = settings.Monitor;
+
+        AddChoice(ResolutionChoice, "", "Usar a opção do Clancy");
+        AddChoice(ResolutionChoice, Displays.MonitorSize, "A do monitor escolhido");
+        foreach (var size in Displays.Sizes)
+            AddChoice(ResolutionChoice, size, SizeName(size));
+        if (settings.Resolution.Length > 0 && settings.Resolution != Displays.MonitorSize && !Displays.Sizes.Contains(settings.Resolution))
+            AddChoice(ResolutionChoice, settings.Resolution, SizeName(settings.Resolution));
+        ResolutionChoice.SelectedValue = settings.Resolution;
+    }
+
+    private static string SizeName(string size) => size.Replace("x", " × ") + size switch
+    {
+        "3840x2160" => " (4K)",
+        "5120x2160" or "3840x1600" or "3440x1440" or "2560x1080" => " (21:9)",
+        "5120x1440" or "3840x1080" => " (32:9)",
+        _ => ""
+    };
+
+    private static void AddChoice(ComboBox list, string value, string label) =>
+        list.Items.Add(new ComboBoxItem { Tag = value, Content = label });
 
     private void OpenAssets(object sender, RoutedEventArgs e)
     {
@@ -68,19 +106,7 @@ public partial class SettingsWindow : Window
     {
         var button = (Button)sender;
         var field = (TextBox)button.Tag;
-        if (field == ClancyPath)
-        {
-            var dialog = new OpenFileDialog
-            {
-                Title = $"Selecionar {Clancy.LauncherName}",
-                Filter = $"Clancy Launcher|{Clancy.LauncherName}|Runtime do Clancy|{Clancy.RuntimeName}",
-                FilterIndex = string.Equals(Path.GetFileName(field.Text.Trim()), Clancy.RuntimeName,
-                    StringComparison.OrdinalIgnoreCase) ? 2 : 1
-            };
-            if (dialog.ShowDialog(this) == true)
-                field.Text = dialog.FileName;
-        }
-        else if (field == GamePath)
+        if (field == GamePath)
         {
             const string filename = "game_scarlett_master.exe";
             var dialog = new OpenFileDialog { Filter = $"{filename}|{filename}", Title = $"Selecionar {filename}" };
@@ -97,11 +123,17 @@ public partial class SettingsWindow : Window
 
     private void RefreshRuntimeStatus()
     {
-        var path = ClancyPath.Text.Trim();
-        ClancyRuntimeStatus.Text = Clancy.IsInstallSelection(path) && Clancy.FindRuntime(path) is null
-            ? Clancy.MissingRuntimeMessage : "";
+        var folder = SelectedClancy();
+        ClancyName.Text = Clancy.DisplayName(folder?.Executable);
+        ClancyLocations.Text = folder is null ? "Escolha a pasta que contém o Clancy Launcher.exe. As pastas bin, data e cache são encontradas a partir dela." :
+            $"Saves: {folder.Data}\nCache: {folder.Cache}";
+        ClancyRuntimeStatus.Text = folder is null
+            ? ClancyPath.Text.Trim().Length == 0 ? "" : "O Clancy não foi encontrado nesta pasta."
+            : Clancy.FindRuntime(folder.Executable) is null ? Clancy.MissingRuntimeMessage : "";
         ClancyRuntimeStatus.Visibility = ClancyRuntimeStatus.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
+
+    private ClancyFolder? SelectedClancy() => ClancyFolder.Find(ClancyPath.Text)?.Keeping(settings);
 
     private async void ReadClancyPreview(object sender, RoutedEventArgs e)
     {
@@ -110,10 +142,11 @@ public partial class SettingsWindow : Window
         PreviewResult.Text = "Lendo a prévia…";
         try
         {
-            var preview = await Task.Run(() => Clancy.ReadDisplayOptions(path));
+            var executable = SelectedClancy()?.Executable ?? throw new IOException("O Clancy não foi encontrado nesta pasta.");
+            var preview = await Task.Run(() => Clancy.ReadDisplayOptions(executable));
             if (path == ClancyPath.Text.Trim())
                 PreviewResult.Text = preview is null ? "Launcher original ausente. Será usado o console alternativo." :
-                    PreviewText.Parameters(preview);
+                    PreviewText.Parameters(preview, SelectedDisplay(settings));
         }
         catch (Exception ex)
         {
@@ -127,36 +160,26 @@ public partial class SettingsWindow : Window
     {
         try
         {
-            var clancy = ClancyPath.Text.Trim();
+            var clancy = SelectedClancy() ??
+                throw new IOException("Selecione a pasta do Clancy, a que contém o Clancy Launcher.exe.");
             var game = GamePath.Text.Trim();
-            if (!Clancy.IsInstallSelection(clancy))
-                throw new IOException($"Selecione {Clancy.LauncherName} pelo caminho completo.");
             if (!ValidExecutable(game, "game_scarlett_master.exe"))
                 throw new IOException("Selecione game_scarlett_master.exe pelo caminho completo.");
 
-            var root = Clancy.PackageRoot(clancy);
-            var existing = ExistingPath.Text.Trim();
-            var cache = CachePath.Text.Trim();
             var drive = DrivePath.Text.Trim();
             var shareDiscord = ShareDiscord.IsChecked == true;
-            var discordId = DiscordId.Text.Trim();
-            if (shareDiscord && !DiscordPresence.IsValidId(discordId))
-                throw new InvalidDataException("Informe um Application ID válido para habilitar a atividade no Discord.");
-            if ((existing.Length > 0 && !Path.IsPathFullyQualified(existing)) ||
-                (cache.Length > 0 && !Path.IsPathFullyQualified(cache)) ||
-                (drive.Length > 0 && (!Path.IsPathFullyQualified(drive) || !Directory.Exists(drive))))
+            if (drive.Length > 0 && (!Path.IsPathFullyQualified(drive) || !Directory.Exists(drive)))
                 throw new IOException("Use caminhos completos. Selecione uma pasta acessível para o Drive.");
 
-            Result = settings with
+            Result = SelectedDisplay(settings) with
             {
-                Clancy = clancy,
+                Clancy = clancy.Executable,
                 Game = game,
                 Console = (string)FallbackConsole.SelectedValue,
-                ExistingData = existing.Length == 0 ? Path.Combine(root, "data") : existing,
-                Cache = cache.Length == 0 ? Path.Combine(root, "cache") : cache,
+                ExistingData = clancy.Data,
+                Cache = clancy.Cache,
                 DriveFolder = drive,
-                DiscordPresence = shareDiscord,
-                DiscordApplicationId = discordId
+                DiscordPresence = shareDiscord
             };
             DialogResult = true;
         }
@@ -166,6 +189,11 @@ public partial class SettingsWindow : Window
             Error.Visibility = Visibility.Visible;
         }
     }
+
+    private Settings SelectedDisplay(Settings current) => current with
+    {
+        Monitor = (string)MonitorChoice.SelectedValue, Resolution = (string)ResolutionChoice.SelectedValue
+    };
 
     private static bool ValidExecutable(string path, string filename) =>
         Path.IsPathFullyQualified(path) && File.Exists(path) &&

@@ -1,18 +1,23 @@
-# Estado da v1.4.3
+# Estado da v1.5.0
 
-- As configurações aceitam `Clancy Launcher.exe` e localizam o runtime automaticamente. Instalações incompletas recebem um aviso antes de jogar.
+- A prévia dos motores Nativo e Normal do Clancy 3 é reconhecida, e o jogo abre no motor escolhido no Clancy Launcher. O formato das versões anteriores, sem escolha de motor, continua aceito.
+- No motor nativo, o launcher confere a preparação antes de abrir, acompanha o jogo quando ele se reabre pelo menu F1 e bloqueia backups e restaurações enquanto `clancy-game.exe` estiver aberto.
+- Monitor e resolução de render podem ser definidos nas configurações e têm prioridade sobre as opções do Clancy, sem alterar o `launcher.ini`.
+- A versão exibida do Clancy vem da instalação. A prévia é atualizada quando a versão ou as opções do Clancy mudam.
+- As configurações pedem só a pasta raiz do Clancy e localizam o runtime, os saves e o cache. Instalações incompletas recebem um aviso antes de jogar.
 - A janela maximizada respeita a área útil da tela. A barra de status permanece visível durante a rolagem e o resumo do perfil fica no canto inferior direito.
 - A tela principal aceita uma logo vertical maior e alterna os PNGs numerados de `assets/backgrounds` com transição suave. O pacote de distribuição traz as pastas de imagens vazias.
 - O botão Jogar tem fundo em gradiente, contorno e texto preto. O painel de notícias fica acima das ações de perfil, no canto inferior esquerdo, e mantém as capas e os títulos em cache.
 - O seletor de fotos na criação do perfil mostra as imagens de `assets/profiles` em três colunas, com 76 × 76. O launcher usa `pfp-1.png` por padrão e exibe a foto no seletor de perfis.
 - Um arquivo local em `assets/icons/launcher.ico` personaliza a janela e os atalhos de perfil.
 - A interface e os atalhos registram tempo de jogo por perfil. A contagem começa quando a janela do título hospedada pelo Clancy é detectada e termina com a saída do processo.
-- O Rich Presence é opcional e usa o Application ID configurado para comunicar com o Discord desktop.
+- O Rich Presence é opcional e comunica com o Discord desktop usando o cadastro e a capa fixos do jogo.
+- **Importar saves** copia para o perfil os saves de outra pasta do Clancy, com backup prévio e verificação SHA-256.
 
 ## Base da v1.1
 
 - O seletor de perfil fica no cabeçalho e começa sem seleção.
-- Cada sessão consulta a prévia do Clancy 1.8.4. Os parâmetros de exibição e renderização e o perfil de console seguem a prévia. O caminho de dados continua sob controle do perfil de jogador. Configurações adicionais dos arquivos do Clancy são importadas para os perfis gerenciados. Os arquivos do perfil original são lidos sem edição pelo launcher.
+- Cada sessão consulta a prévia do Clancy. Os parâmetros de exibição e renderização e o perfil de console seguem a prévia. O caminho de dados continua sob controle do perfil de jogador. Configurações adicionais dos arquivos do Clancy são importadas para os perfis gerenciados. Os arquivos do perfil original são lidos sem edição pelo launcher.
 
 - Seleção explícita de perfil a cada abertura, configuração local, atalhos individuais e executável direto com o mesmo serviço de execução.
 - Snapshots por perfil com arquivos do Clancy limitados a saves e storage. A primeira validação de um backup verifica cada arquivo pelo SHA-256.

@@ -2,6 +2,23 @@ using System.IO.Compression;
 using System.Text.Json;
 using Launcher.Core;
 
+// O motor nativo simulado recebe tudo por variáveis e, na primeira vez, se reabre como o menu F1 faz.
+if (Path.GetFileName(Environment.ProcessPath) == NativeEngine.ProgramName)
+{
+    var nativeData = Path.Combine(Environment.GetEnvironmentVariable("CLANCY_DATA_DIR")!, Store.TitleId, "saves");
+    Directory.CreateDirectory(nativeData);
+    if (Environment.GetEnvironmentVariable("CLANCY_TEST_RESTARTED") is null)
+    {
+        var again = new System.Diagnostics.ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
+        again.Environment["CLANCY_TEST_RESTARTED"] = "1";
+        System.Diagnostics.Process.Start(again);
+        return;
+    }
+    Thread.Sleep(1500);
+    File.WriteAllText(Path.Combine(nativeData, "teste-nativo"), $"{args.Length} {Environment.GetEnvironmentVariable("CLANCY_CONSOLE")}");
+    Environment.Exit(3);
+}
+
 if (args.Length > 0 && args[0] == "run")
 {
     var fakeData = Environment.GetEnvironmentVariable("CLANCY_DATA_DIR") ?? throw new Exception("Sem pasta de dados");
@@ -15,6 +32,12 @@ if (args.Length > 0 && args[0] == "run")
 if (args is ["--dry-run"])
 {
     Console.WriteLine("CLANCY_DATA_DIR=synthetic-preview");
+    if (File.Exists(Path.Combine(AppContext.BaseDirectory, "engine-native")))
+    {
+        Console.WriteLine("CLANCY_CONSOLE=series-s");
+        Console.WriteLine(NativeEngine.ProgramFor(Path.Combine(AppContext.BaseDirectory, "bin", Clancy.RuntimeName)));
+        return;
+    }
     Console.WriteLine($"{Path.Combine(AppContext.BaseDirectory, "bin", Clancy.RuntimeName)} run synthetic --execute --console series-x");
     return;
 }
@@ -149,6 +172,68 @@ try
         new[] { "upscaler_mode = performance", "reflection_quality = high", "upscaler = fsr" }) &&
         File.ReadAllText(Path.Combine(managedTitle, "menu_style.ini")).Trim() == "output = 1" &&
         !File.Exists(Path.Combine(previewTitle, "menu_style.ini")), "Opções gráficas oficiais copiadas apenas para o perfil gerenciado");
+    var nativeProgram = NativeEngine.ProgramFor(settings.Clancy);
+    string NativeOutput(string hdr) => $"""
+        {previewTitle}\settings.ini: upscaler = fsr
+        {previewTitle}\settings.ini: vsync = on
+        {previewTitle}\menu_style.ini: output = {hdr}
+        CLANCY_DATA_DIR=do not use
+        CLANCY_DISPLAY_SIZE=host
+        CLANCY_CONSOLE=series-s
+        CLANCY_STREAM_BUDGET_MB=2500
+        {nativeProgram}
+        log: native.log
+        """;
+    var native = ClancyPreview.Parse(NativeOutput("1"), settings.Clancy);
+    var infoNative = clancy.StartInfo(settings, first);
+    native.Apply(infoNative, previewTitle, originalData: true);
+    Check(native.DisplayOptions is { Native: true, Console: "series-s" } && !preview.DisplayOptions.Native &&
+        infoNative.FileName == nativeProgram && infoNative.ArgumentList.Count == 0 &&
+        infoNative.WorkingDirectory == Path.GetDirectoryName(nativeProgram) &&
+        infoNative.Environment["CLANCY_DATA_DIR"] == settings.ExistingData &&
+        infoNative.Environment["CLANCY_CONSOLE"] == "series-s" && infoNative.Environment["CLANCY_STREAM_BUDGET_MB"] == "2500" &&
+        infoNative.Environment["CLANCY_HDR"] == "on", "Prévia do motor nativo abre clancy-game.exe com as opções por variáveis");
+    Reject<InvalidDataException>(() => ClancyPreview.Parse(
+        NativeOutput("0").Replace("CLANCY_CONSOLE=series-s", ""), settings.Clancy), "Prévia nativa sem console é recusada");
+    IReadOnlyList<DisplayInfo> screens = [new(@"\\.\DISPLAY1", "", 1920, 1080, 60, true), new(@"\\.\DISPLAY2", "", 2560, 1600, 144, false)];
+    var chosenDisplay = new Dictionary<string, string?> { ["CLANCY_RESOLUTION"] = "1280x720", ["CLANCY_MONITOR"] = @"\\.\DISPLAY1" };
+    Displays.Apply(chosenDisplay, settings, () => screens);
+    Check(chosenDisplay["CLANCY_RESOLUTION"] == "1280x720" && chosenDisplay["CLANCY_MONITOR"] == @"\\.\DISPLAY1",
+        "Sem escolha no launcher, monitor e resolução seguem o Clancy");
+    Displays.Apply(chosenDisplay, settings with { Monitor = @"\\.\DISPLAY2", Resolution = Displays.MonitorSize }, () => screens);
+    Check(chosenDisplay["CLANCY_MONITOR"] == @"\\.\DISPLAY2" && chosenDisplay["CLANCY_RESOLUTION"] == "2560x1600",
+        "Resolução do monitor acompanha o monitor escolhido");
+    var infoDisplay = clancy.StartInfo(settings with { Monitor = Displays.Primary, Resolution = "1920x1080" }, second);
+    Check(infoDisplay.Environment["CLANCY_MONITOR"] == "primary" && infoDisplay.Environment["CLANCY_RESOLUTION"] == "1920x1080",
+        "Monitor e resolução escolhidos no launcher chegam ao Clancy");
+    foreach (var invalid in new[] { settings with { Resolution = "640x480" }, settings with { Resolution = "1921x1080" },
+        settings with { Monitor = @"\\.\COM1" } })
+        Reject<InvalidDataException>(() => store.Save(invalid), "Monitor ou resolução inválidos são recusados");
+    if (OperatingSystem.IsWindows())
+        Check(Displays.List() is var present && present.Count(d => d.Primary) == 1 && present.All(d => d.Width > 0 && d.Height > 0 && Displays.IsValidMonitor(d.Device)),
+            "Monitores do Windows listados com tamanho e principal");
+    var clancyRoot = Clancy.PackageRoot(settings.Clancy);
+    var folder = ClancyFolder.Find(clancyRoot + Path.DirectorySeparatorChar);
+    Check(folder == new ClancyFolder(clancyRoot, settings.Clancy, settings.ExistingData, settings.Cache) &&
+        ClancyFolder.Find(Path.Combine(clancyRoot, "bin")) == folder && ClancyFolder.Find(settings.Clancy) == folder &&
+        ClancyFolder.Find(root) is null && ClancyFolder.Find("clancy") is null, "Pasta raiz do Clancy localiza runtime, saves e cache");
+    var ownData = Path.Combine(root, "saves movidos");
+    File.WriteAllText(Path.Combine(clancyRoot, "launcher.ini"), $"; opções\r\ndata_dir = {ownData}\r\ncache_dir = \r\n");
+    Check(ClancyFolder.Find(clancyRoot) is { } moved && moved.Data == ownData && moved.Cache == settings.Cache &&
+        moved.Keeping(settings).Data == settings.ExistingData && moved.Keeping(settings with { Clancy = partialLauncher }).Data == ownData,
+        "Pastas movidas no Clancy são respeitadas sem trocar os saves já configurados");
+    File.Delete(Path.Combine(clancyRoot, "launcher.ini"));
+    var nativeSource = Path.Combine(root, "origem nativa");
+    var nativeTarget = Path.Combine(root, "destino nativo");
+    Directory.CreateDirectory(nativeSource);
+    File.WriteAllText(Path.Combine(nativeSource, "settings.ini"), "hdr = on\nsync_interval = default");
+    ClancyPreview.Parse(NativeOutput("0"), settings.Clancy).PrepareProfile(nativeSource, nativeTarget);
+    Check(File.ReadAllLines(Path.Combine(nativeTarget, "settings.ini")).ToHashSet().SetEquals(
+        new[] { "hdr = on", "sync_interval = 1", "upscaler = fsr", "vsync = on", "display_mode = borderless" }),
+        "Perfil gerenciado recebe as opções do motor nativo e mantém o HDR escolhido no jogo");
+    Check(Clancy.DisplayName(settings.Clancy) == "Clancy", "Clancy sem arquivo VERSION não exibe versão");
+    File.WriteAllText(Path.Combine(Clancy.PackageRoot(settings.Clancy), "VERSION"), "3.1.1\r\n");
+    Check(Clancy.DisplayName(settings.Clancy) == "Clancy 3.1.1", "Versão exibida vem da instalação do Clancy");
     Check(snapshots.Create(settings, second) is null, "Perfil novo sem saves");
     var title = Path.Combine(settings.ExistingData, Store.TitleId);
     var save = Path.Combine(title, "saves", "a", "slot");
@@ -213,9 +298,10 @@ try
         File.Copy(binary, Path.Combine(fakeBin, Path.GetFileName(binary)), overwrite: true);
         File.Copy(binary, Path.Combine(fakePackage, Path.GetFileName(binary)), overwrite: true);
     }
-    File.Copy(Path.Combine(fakeBin, "Launcher.Core.Tests.exe"), settings.Clancy, overwrite: true);
+    var testProgram = OperatingSystem.IsWindows() ? "Launcher.Core.Tests.exe" : "Launcher.Core.Tests";
+    File.Copy(Path.Combine(fakeBin, testProgram), settings.Clancy, overwrite: true);
     var officialLauncher = Path.Combine(fakePackage, Clancy.LauncherName);
-    File.Copy(Path.Combine(fakePackage, "Launcher.Core.Tests.exe"), officialLauncher);
+    File.Copy(Path.Combine(fakePackage, testProgram), officialLauncher);
     Environment.SetEnvironmentVariable("DOTNET_ROOT_X64", Path.GetFullPath(Path.Combine(
         System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..")));
     var configuredLauncher = store.Load() with { Clancy = officialLauncher };
@@ -231,6 +317,26 @@ try
         "Execução direta simulada, captura de saída e backup pós-jogo");
     Check(File.Exists(Path.Combine(store.ProfileData(restored, second), Store.TitleId, "saves", "teste-sessao")) &&
         !File.Exists(Path.Combine(restoredTitle, "saves", "teste-sessao")), "Jogo simulado gravou somente no perfil selecionado");
+    var nativeFolder = Path.GetDirectoryName(nativeProgram)!;
+    Directory.CreateDirectory(nativeFolder);
+    foreach (var binary in Directory.EnumerateFiles(AppContext.BaseDirectory))
+        File.Copy(binary, Path.Combine(nativeFolder, Path.GetFileName(binary)));
+    File.WriteAllText(Path.Combine(fakePackage, "engine-native"), "");
+    Reject<IOException>(() => clancy.StartInfo(configuredLauncher, second), "Motor nativo sem preparação bloqueia a execução");
+    File.Copy(Path.Combine(nativeFolder, testProgram), nativeProgram);
+    foreach (var name in new[] { "render.pack", "clancy_native.dll", "clancy-native.exe" })
+        File.WriteAllText(Path.Combine(nativeFolder, name), "synthetic");
+    var readyStamp = string.Join(' ', new[] { Path.Combine(nativeFolder, "clancy_native.dll"),
+        Path.Combine(nativeFolder, "clancy-native.exe"), configuredLauncher.Game }.Select(NativeEngine.Stamp));
+    File.WriteAllText(Path.Combine(nativeFolder, "ready.txt"), $"3.1.0 {readyStamp}\tPlaca");
+    Reject<IOException>(() => clancy.StartInfo(configuredLauncher, second), "Preparação de outra versão do Clancy bloqueia a execução");
+    File.WriteAllText(Path.Combine(nativeFolder, "ready.txt"), $"3.1.1 {readyStamp}\tPlaca");
+    var nativeSession = await clancy.RunAsync(second.Id);
+    Check(nativeSession.ExitCode == (OperatingSystem.IsWindows() ? 3 : 0) && nativeSession.BackupError is null && nativeSession.LocalBackup is not null &&
+        File.ReadAllText(Path.Combine(store.ProfileData(restored, second), Store.TitleId, "saves", "teste-nativo")) == "0 series-s",
+        "Motor nativo simulado é acompanhado após se reabrir, com backup somente no fim");
+    using (var zip = ZipFile.OpenRead(nativeSession.LocalBackup!))
+        Check(zip.GetEntry("saves/teste-nativo") is not null, "Backup pós-jogo contém o save do motor nativo");
     var history = new PlayHistory(store);
     Check(history.Read(second.Id).Count == 0, "Clancy sem janela de jogo não registra tempo");
     var start = new DateTimeOffset(2026, 12, 1, 23, 30, 0, TimeSpan.Zero);
@@ -240,8 +346,50 @@ try
     history.Record(second.Id, latest);
     Check(history.Read(second.Id).SequenceEqual(new[] { latest, older }) && history.Read(first.Id).Count == 0,
         "Sessões persistentes, ordenadas e isoladas pelo GUID do perfil");
-    Check(!store.Load().DiscordPresence && !DiscordPresence.IsValidId("1 2") &&
-        DiscordPresence.IsValidId("123456789012345678"), "Discord desativado por padrão e Application ID validado");
+    Check(!store.Load().DiscordPresence && JsonSerializer.Serialize(DiscordPresence.Activity(start)).Contains("large_image"),
+        "Discord desativado por padrão e atividade com a capa do jogo");
+    // Importação de saves jogados diretamente pelo Clancy (dados sintéticos, loja separada)
+    var importStore = new Store(Path.Combine(root, "importação"), Path.Combine(root, "local-importação"));
+    var importer = new Snapshots(importStore);
+    var carla = new Player(Guid.NewGuid(), "Carla");
+    var importSettings = settings with { Players = [first, carla] };
+    importStore.Save(importSettings);
+    var carlaTitle = Path.Combine(importStore.ProfileData(importSettings, carla), Store.TitleId);
+    Directory.CreateDirectory(Path.Combine(carlaTitle, "saves"));
+    File.WriteAllText(Path.Combine(carlaTitle, "saves", "antigo"), "save antigo da Carla");
+    var directData = Path.Combine(root, "clancy direto");
+    var directTitle = Path.Combine(directData, Store.TitleId);
+    Directory.CreateDirectory(Path.Combine(directTitle, "saves", "slot"));
+    Directory.CreateDirectory(Path.Combine(directTitle, "storage"));
+    File.WriteAllText(Path.Combine(directTitle, "saves", "slot", "progresso"), "jogado direto no Clancy");
+    File.WriteAllText(Path.Combine(directTitle, "storage", "cache"), "storage direto");
+    Check(Snapshots.ResolveSaveSource(directData) == directTitle && Snapshots.ResolveSaveSource(directTitle) == directTitle &&
+        Snapshots.ResolveSaveSource(Path.Combine(directTitle, "saves")) == directTitle &&
+        Snapshots.ResolveSaveSource(Path.Combine(directTitle, "storage")) == directTitle,
+        "Importação aceita pasta data, pasta do título, saves ou storage");
+    var inspected = importer.InspectSaveSource(directData);
+    Check(inspected.Files == 2 && inspected.Bytes == "jogado direto no Clancy".Length + "storage direto".Length,
+        "Importação resume arquivos e tamanho antes de confirmar");
+    Reject<InvalidDataException>(() => importer.Import(importSettings, carla, Path.Combine(root, "inexistente")), "Importação rejeita pasta sem saves");
+    var emptyData = Path.Combine(root, "vazio", Store.TitleId, "saves");
+    Directory.CreateDirectory(emptyData);
+    Reject<InvalidDataException>(() => importer.Import(importSettings, carla, emptyData), "Importação rejeita saves vazios");
+    Reject<InvalidDataException>(() => importer.Import(importSettings, first, settings.ExistingData),
+        "Importação rejeita a pasta ativa do próprio perfil");
+    Check(importStore.Load().Players[1] == carla, "Importação recusada mantém o perfil ativo");
+    var imported = importer.Import(importSettings, carla, directData);
+    var importedPlayer = imported.Settings.Players[1];
+    var importedTitle = Path.Combine(importStore.ProfileData(imported.Settings, importedPlayer), Store.TitleId);
+    Check(importedPlayer.RestoredVersion is not null && importStore.Load().Players[1] == importedPlayer && imported.Source.Files == 2 &&
+        File.ReadAllText(Path.Combine(importedTitle, "saves", "slot", "progresso")) == "jogado direto no Clancy" &&
+        File.ReadAllText(Path.Combine(importedTitle, "storage", "cache")) == "storage direto" &&
+        File.ReadAllText(Path.Combine(directTitle, "saves", "slot", "progresso")) == "jogado direto no Clancy",
+        "Importação verifica a cópia, ativa a pasta nova e mantém a origem intacta");
+    Check(File.ReadAllText(Path.Combine(carlaTitle, "saves", "antigo")) == "save antigo da Carla" &&
+        importer.ListLocal(carla).Count == 1, "Importação preserva a pasta anterior e cria backup dos saves atuais");
+    var importedBackup = importer.Create(imported.Settings, importedPlayer);
+    Check(importedBackup is not null && importer.Create(imported.Settings, importedPlayer) == importedBackup,
+        "Perfil importado gera backup verificável");
 
     var articles = RockstarNews.Parse("""
         <a href="/newswire/article/a1">Link sem metadados</a>

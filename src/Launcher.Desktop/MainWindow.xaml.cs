@@ -25,7 +25,7 @@ public partial class MainWindow : Window
     private Settings settings = new();
     private bool busy;
     private int previewRequest;
-    private string? previewRuntime;
+    private string? previewState;
     private Player? SelectedPlayer => (Profiles.SelectedItem as ProfileChoice)?.Player;
 
     private sealed record ProfileChoice(Player Player, BitmapImage? Photo)
@@ -303,7 +303,7 @@ public partial class MainWindow : Window
     private void OnActivated(object? sender, EventArgs e)
     {
         RefreshActions();
-        if (Clancy.FindRuntime(settings.Clancy) != previewRuntime)
+        if (Clancy.InstallState(settings.Clancy) != previewState)
             _ = RefreshClancyPreview(settings);
     }
 
@@ -322,7 +322,7 @@ public partial class MainWindow : Window
         BackupMode.Text = player is null ? "Modo de backup: aguardando seleção de perfil" :
             string.IsNullOrWhiteSpace(settings.DriveFolder) ? "Modo de backup: apenas local (ZIP)" :
                 "Modo de backup: local + Google Drive (SHA-256)";
-        var clancyStatus = clancyExists ? "OK" : Clancy.IsInstallSelection(settings.Clancy) ? "runtime ausente" : "selecione o launcher";
+        var clancyStatus = clancyExists ? "OK" : Clancy.IsInstallSelection(settings.Clancy) ? "runtime ausente" : "selecione a pasta";
         ExecutableStatus.Text = $"Clancy: {clancyStatus}  •  game_scarlett_master.exe: {(gameExists ? "OK" : "ausente")}";
         ExecutableStatus.Foreground = (Brush)FindResource(clancyExists && gameExists ? "TextSecondaryBrush" : "StatusErrorBrush");
         RefreshPlayTime(player);
@@ -366,18 +366,19 @@ public partial class MainWindow : Window
     private async Task RefreshClancyPreview(Settings config)
     {
         var request = ++previewRequest;
-        previewRuntime = Clancy.FindRuntime(config.Clancy);
-        ClancyStatus.Text = "Clancy 1.8.4: consultando prévia…";
+        previewState = Clancy.InstallState(config.Clancy);
+        var name = Clancy.DisplayName(config.Clancy);
+        ClancyStatus.Text = $"{name}: consultando prévia…";
         ClancyParameters.Text = PreviewText.ConsoleName(config.Console);
-        if (previewRuntime is null)
+        if (previewState is null)
         {
             if (Clancy.IsInstallSelection(config.Clancy))
             {
-                ClancyStatus.Text = "Clancy 1.8.4: runtime ausente";
+                ClancyStatus.Text = $"{name}: runtime ausente";
                 ClancyParameters.Text = Clancy.MissingRuntimeMessage;
             }
             else
-                ClancyStatus.Text = "Clancy 1.8.4: selecione o launcher";
+                ClancyStatus.Text = $"{name}: selecione a pasta do Clancy";
             return;
         }
         try
@@ -385,16 +386,16 @@ public partial class MainWindow : Window
             var preview = await Task.Run(() => Clancy.ReadDisplayOptions(config.Clancy));
             if (request != previewRequest)
                 return;
-            ClancyStatus.Text = preview is null ? "Clancy 1.8.4: launcher ausente • console alternativo" :
-                "Clancy 1.8.4: prévia --dry-run ativa";
+            ClancyStatus.Text = preview is null ? $"{name}: launcher ausente • console alternativo" :
+                $"{name}: prévia --dry-run ativa";
             if (preview is not null)
-                ClancyParameters.Text = PreviewText.Parameters(preview);
+                ClancyParameters.Text = PreviewText.Parameters(preview, config);
         }
         catch (Exception ex)
         {
             if (request == previewRequest)
             {
-                ClancyStatus.Text = "Clancy 1.8.4: prévia indisponível";
+                ClancyStatus.Text = $"{name}: prévia indisponível";
                 ClancyParameters.Text = ex.Message;
             }
         }
@@ -515,6 +516,44 @@ public partial class MainWindow : Window
             });
             if (restored is not null)
                 Refresh(restored, selected.Id);
+        }
+        catch (Exception ex) { SetStatus(ex.Message, "Erro"); }
+    }
+
+    private async void ImportSaves(object sender, RoutedEventArgs e)
+    {
+        if (SelectedPlayer is not Player selected)
+            return;
+        try
+        {
+            var start = Directory.Exists(settings.ExistingData) ? settings.ExistingData : "";
+            var picker = new Microsoft.Win32.OpenFolderDialog { Title = "Selecionar a pasta de saves do Clancy", InitialDirectory = start };
+            if (picker.ShowDialog(this) != true)
+                return;
+            var origin = await Task.Run(() => snapshots.InspectSaveSource(picker.FolderName));
+            ModalScrim.Visibility = Visibility.Visible;
+            MessageBoxResult answer;
+            try
+            {
+                answer = MessageBox.Show(this, $"Importar {origin.Files} arquivo(s) ({origin.Bytes / 1048576.0:0.#} MB), última alteração em " +
+                    $"{origin.LastWriteTime:g}, para o perfil {selected.Name}?\n\nOrigem: {origin.Title}\n\n" +
+                    "Os saves atuais deste perfil serão copiados para um backup e continuarão no disco. " +
+                    "Os dados importados entram em uma pasta nova e só são ativados após a verificação SHA-256.",
+                    "Importar saves", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            }
+            finally { ModalScrim.Visibility = Visibility.Collapsed; }
+            if (answer != MessageBoxResult.Yes)
+                return;
+            ImportResult? imported = null;
+            await Work("Copiando e verificando os saves em uma pasta nova…", () =>
+            {
+                using var lease = clancy.Acquire();
+                var current = store.Load();
+                imported = snapshots.Import(current, current.Players.Single(p => p.Id == selected.Id), origin.Title);
+                return ($"{imported.Source.Files} arquivo(s) importados e verificados no perfil {selected.Name}. Os saves anteriores foram preservados.", false);
+            });
+            if (imported is not null)
+                Refresh(imported.Settings, selected.Id);
         }
         catch (Exception ex) { SetStatus(ex.Message, "Erro"); }
     }
