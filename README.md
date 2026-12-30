@@ -1,4 +1,4 @@
-# GTA VI Launcher · v1.5.0
+# GTA VI Launcher · v1.5.1
 
 Launcher não oficial para Windows x64. Abra **GTA VI Launcher.exe** e selecione quem vai jogar no cabeçalho. Depois de selecionar um perfil, **Criar atalho** coloca um atalho com perfil fixo na Área de Trabalho. Os atalhos iniciam **GTA VI.exe** diretamente. Mantenha os dois executáveis na mesma pasta.
 
@@ -17,6 +17,10 @@ O launcher consulta a prévia `--dry-run` do Clancy a cada sessão para importar
 Os dois motores do Clancy 3 são aceitos, conforme a opção **Motor** na aba **Início** do Clancy Launcher. No **Normal**, o jogo abre pelo `clancy.exe`. No **Nativo**, abre pelo `bin\native\clancy-game.exe`. O motor nativo precisa ser preparado pelo Clancy Launcher na primeira vez e após atualizações: clique em **Jogar** nele uma vez. O launcher avisa quando essa preparação estiver pendente. A versão do Clancy exibida é a do arquivo `VERSION` da instalação.
 
 Em **Configurações**, **Monitor** e **Resolução de render** podem ser escolhidos sem abrir o Clancy Launcher. As escolhas valem para todos os perfis e para os dois motores, só nas sessões abertas por este launcher, por meio de `CLANCY_MONITOR` e `CLANCY_RESOLUTION`. Enquanto uma resolução estiver definida aqui, ela tem prioridade sobre a do Clancy e a do menu do jogo. No motor nativo, um monitor escolhido no menu F1 do jogo prevalece sobre o daqui. **Usar a opção do Clancy** volta a seguir o Clancy Launcher, cujo `launcher.ini` nunca é alterado.
+
+**Desempenho** vale só para o motor nativo e para as sessões abertas por este launcher. **Equilibrado** usa 75% de carros e pedestres, 60% da distância de detalhes e liga o Reverse ReBAR, que guarda texturas na memória do PC antes de a da placa encher. **Máximo FPS** usa 50%, 40% e também desliga o ray tracing, o que escurece interiores. Enquanto um modo estiver escolhido, ele tem prioridade sobre essas opções no Clancy e no menu do jogo. A geração de quadros, o upscaler e as texturas continuam como estão no Clancy.
+
+No Clancy 3.1.12, o launcher define `CLANCY_NATIVE_RENDER_GPU_UPLOAD=1`, a menos que a variável já esteja no Clancy Launcher. Isso contorna o erro `0x887A0005` ao abrir o jogo em placas que o Clancy marcou para receber dados por cópias.
 
 ## Tempo de jogo, Discord e notícias
 

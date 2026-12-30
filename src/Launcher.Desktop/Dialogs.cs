@@ -41,6 +41,10 @@ public partial class SettingsWindow : Window
         DrivePath.Text = settings.DriveFolder;
         FallbackConsole.SelectedValue = settings.Console;
         FillDisplayChoices();
+        AddChoice(PerformanceChoice, "", "Usar as opções do Clancy");
+        AddChoice(PerformanceChoice, Performance.Balanced, "Equilibrado (mantém o ray tracing)");
+        AddChoice(PerformanceChoice, Performance.Maximum, "Máximo FPS (sem ray tracing)");
+        PerformanceChoice.SelectedValue = settings.Performance;
         ShareDiscord.IsChecked = settings.DiscordPresence;
         ClancyPath.TextChanged += (_, _) =>
         {
@@ -192,7 +196,8 @@ public partial class SettingsWindow : Window
 
     private Settings SelectedDisplay(Settings current) => current with
     {
-        Monitor = (string)MonitorChoice.SelectedValue, Resolution = (string)ResolutionChoice.SelectedValue
+        Monitor = (string)MonitorChoice.SelectedValue, Resolution = (string)ResolutionChoice.SelectedValue,
+        Performance = (string)PerformanceChoice.SelectedValue
     };
 
     private static bool ValidExecutable(string path, string filename) =>

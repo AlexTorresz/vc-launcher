@@ -209,6 +209,26 @@ try
     foreach (var invalid in new[] { settings with { Resolution = "640x480" }, settings with { Resolution = "1921x1080" },
         settings with { Monitor = @"\\.\COM1" } })
         Reject<InvalidDataException>(() => store.Save(invalid), "Monitor ou resolução inválidos são recusados");
+    var tuned = new Dictionary<string, string?> { ["CLANCY_CROWD_DENSITY"] = "100%" };
+    Performance.Apply(tuned, settings, "3.1.11");
+    Check(tuned.Count == 1 && tuned["CLANCY_CROWD_DENSITY"] == "100%", "Sem modo de desempenho, as opções seguem o Clancy");
+    Performance.Apply(tuned, settings with { Performance = Performance.Balanced }, "3.1.11");
+    Check(tuned["CLANCY_CROWD_DENSITY"] == "75%" && tuned["CLANCY_TRAFFIC_DENSITY"] == "75%" && tuned["CLANCY_DRAW_DISTANCE"] == "60%" &&
+        tuned["CLANCY_RRB"] == "1" && !tuned.ContainsKey("CLANCY_RAY_TRACING") && !tuned.ContainsKey("CLANCY_NATIVE_RENDER_GPU_UPLOAD"),
+        "Modo equilibrado mantém o ray tracing");
+    Performance.Apply(tuned, settings with { Performance = Performance.Maximum }, "3.1.12");
+    Check(tuned["CLANCY_CROWD_DENSITY"] == "50%" && tuned["CLANCY_RAY_TRACING"] == "off" && tuned["CLANCY_NATIVE_RENDER_GPU_UPLOAD"] == "1",
+        "Modo máximo desliga o ray tracing e o Clancy 3.1.12 recebe o contorno");
+    var chosenUpload = new Dictionary<string, string?> { ["CLANCY_NATIVE_RENDER_GPU_UPLOAD"] = "0" };
+    Performance.Apply(chosenUpload, settings, "3.1.12");
+    Check(chosenUpload["CLANCY_NATIVE_RENDER_GPU_UPLOAD"] == "0", "Variável escolhida no Clancy prevalece sobre o contorno");
+    Reject<InvalidDataException>(() => store.Save(settings with { Performance = "turbo" }), "Modo de desempenho inválido é recusado");
+    var failedLog = Path.Combine(root, "falha.err.log");
+    File.WriteAllText(failedLog, "\u001b[2m2026-12-30T16:56:37Z\u001b[0m \u001b[31mERROR\u001b[0m files: outra falha\n" +
+        "\u001b[2m2026-12-30T16:56:37Z\u001b[0m \u001b[31mERROR\u001b[0m \u001b[2mclancy_native_pc::start\u001b[0m\u001b[2m:\u001b[0m the game cannot start: its mapping: GPU suspensa (0x887A0005)\n");
+    Check(NativeEngine.FailureIn(failedLog) == "its mapping: GPU suspensa (0x887A0005)" && NativeEngine.FailureIn(failedLog + "x") is null &&
+        new SessionResult(1, null, 0, null, null) { Failure = "motivo" }.Summary.StartsWith("O jogo não abriu (código 1): motivo"),
+        "Motivo da falha ao abrir vem do log do motor nativo");
     if (OperatingSystem.IsWindows())
         Check(Displays.List() is var present && present.Count(d => d.Primary) == 1 && present.All(d => d.Width > 0 && d.Height > 0 && Displays.IsValidMonitor(d.Device)),
             "Monitores do Windows listados com tamanho e principal");

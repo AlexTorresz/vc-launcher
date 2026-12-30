@@ -7,10 +7,12 @@ public sealed record ClancyDisplayOptions(string Console, bool Native, string? R
 public sealed record SessionResult(int ExitCode, string? LocalBackup, int DriveCopies, string? BackupError, string? DriveError)
 {
     public string? HistoryError { get; init; }
+    public string? Failure { get; init; }
 
     public string Summary => string.Join(" · ", new[]
     {
-        ExitCode == 0 ? "Sessão encerrada" : $"Clancy encerrou com código {ExitCode}. Consulte os logs.",
+        ExitCode == 0 ? "Sessão encerrada" : Failure is null ?
+            $"Clancy encerrou com código {ExitCode}. Consulte os logs." : $"O jogo não abriu (código {ExitCode}): {Failure}",
         HistoryError is null ? null : $"Histórico: {HistoryError}",
         BackupError is not null ? $"Falha no backup: {BackupError}" :
             LocalBackup is null ? "Sem arquivos de save para copiar" : "Backup local verificado",
@@ -138,7 +140,11 @@ public sealed class Clancy(Store store)
             preview.Apply(info, SourceTitle(settings), IsOriginal(player));
         Displays.Apply(info.Environment, settings, Displays.List);
         if (preview?.DisplayOptions.Native == true)
-            NativeEngine.RequireReady(info.FileName, settings.Game, ReadVersion(settings.Clancy));
+        {
+            var version = ReadVersion(settings.Clancy);
+            Performance.Apply(info.Environment, settings, version);
+            NativeEngine.RequireReady(info.FileName, settings.Game, version);
+        }
         return info;
     }
 
@@ -199,7 +205,13 @@ public sealed class Clancy(Store store)
         try { copies = backups.Export(settings, player); }
         catch (Exception ex) { driveError = ex.Message; }
         await Task.WhenAll(stdout, stderr);
-        return new(await gameExit, backup, copies, backupError, driveError) { HistoryError = historyError };
+        var exitCode = await gameExit;
+        await errors.DisposeAsync();
+        return new(exitCode, backup, copies, backupError, driveError)
+        {
+            HistoryError = historyError,
+            Failure = exitCode != 0 ? NativeEngine.FailureIn(log + ".err.log") : null
+        };
     }
 
     private static async Task<int> ExitCodeAsync(Process process)

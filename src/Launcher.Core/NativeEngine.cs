@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 
 namespace Launcher.Core;
 
@@ -73,6 +74,21 @@ internal static class NativeEngine
                 process.Dispose();
         }
         return found;
+    }
+
+    /// <summary>O motivo que o motor nativo grava no log quando não consegue abrir o jogo.</summary>
+    public static string? FailureIn(string log)
+    {
+        const string failure = "the game cannot start: ";
+        try
+        {
+            var line = File.ReadLines(log).LastOrDefault(line => line.Contains(failure, StringComparison.Ordinal));
+            if (line is null)
+                return null;
+            var reason = Regex.Replace(line[(line.IndexOf(failure, StringComparison.Ordinal) + failure.Length)..], @"\x1b\[[0-9;]*m", "").Trim();
+            return reason.Length > 300 ? reason[..300] + "…" : reason;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private static bool Runs(Process process, string program)
