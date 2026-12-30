@@ -214,11 +214,14 @@ try
     Check(tuned.Count == 1 && tuned["CLANCY_CROWD_DENSITY"] == "100%", "Sem modo de desempenho, as opções seguem o Clancy");
     Performance.Apply(tuned, settings with { Performance = Performance.Balanced }, "3.1.11");
     Check(tuned["CLANCY_CROWD_DENSITY"] == "75%" && tuned["CLANCY_TRAFFIC_DENSITY"] == "75%" && tuned["CLANCY_DRAW_DISTANCE"] == "60%" &&
-        tuned["CLANCY_RRB"] == "1" && !tuned.ContainsKey("CLANCY_RAY_TRACING") && !tuned.ContainsKey("CLANCY_NATIVE_RENDER_GPU_UPLOAD"),
-        "Modo equilibrado mantém o ray tracing");
+        tuned["CLANCY_RRB"] == "1" && !tuned.ContainsKey("CLANCY_RAY_TRACING") && tuned["CLANCY_NATIVE_RENDER_GPU_UPLOAD"] == "1",
+        "Modo equilibrado mantém o ray tracing e a gravação direta na placa");
     Performance.Apply(tuned, settings with { Performance = Performance.Maximum }, "3.1.12");
     Check(tuned["CLANCY_CROWD_DENSITY"] == "50%" && tuned["CLANCY_RAY_TRACING"] == "off" && tuned["CLANCY_NATIVE_RENDER_GPU_UPLOAD"] == "1",
         "Modo máximo desliga o ray tracing e o Clancy 3.1.12 recebe o contorno");
+    var fixedVersion = new Dictionary<string, string?>();
+    Performance.Apply(fixedVersion, settings, "3.1.13");
+    Check(fixedVersion.Count == 0, "Clancy 3.1.13 sem modo de desempenho não recebe o contorno");
     var chosenUpload = new Dictionary<string, string?> { ["CLANCY_NATIVE_RENDER_GPU_UPLOAD"] = "0" };
     Performance.Apply(chosenUpload, settings, "3.1.12");
     Check(chosenUpload["CLANCY_NATIVE_RENDER_GPU_UPLOAD"] == "0", "Variável escolhida no Clancy prevalece sobre o contorno");

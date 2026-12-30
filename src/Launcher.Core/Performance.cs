@@ -6,14 +6,15 @@ public static class Performance
     public const string Balanced = "balanced";
     public const string Maximum = "max";
 
-    // O 3.1.12 suspende a placa ao abrir quando o Clancy anotou que ela deve receber os dados por cópias (card-by-copies.txt).
+    // Depois de uma queda grande de FPS, o Clancy anota em card-by-copies.txt que a placa deve receber os dados por cópias, o que custa
+    // processador e não ajuda quando a causa é memória da placa cheia. O 3.1.12 ainda suspende a placa ao abrir assim (corrigido no 3.1.13).
     private const string CopiesFailVersion = "3.1.12";
 
     public static bool IsValid(string? value) => value is "" or Balanced or Maximum;
 
     internal static void Apply(IDictionary<string, string?> environment, Settings settings, string? clancyVersion)
     {
-        if (clancyVersion == CopiesFailVersion)
+        if (clancyVersion == CopiesFailVersion || settings.Performance.Length > 0)
             environment.TryAdd("CLANCY_NATIVE_RENDER_GPU_UPLOAD", "1");
         if (settings.Performance.Length == 0)
             return;

@@ -1,4 +1,4 @@
-# GTA VI Launcher · v1.5.1
+# GTA VI Launcher · v1.5.2
 
 Launcher não oficial para Windows x64. Abra **GTA VI Launcher.exe** e selecione quem vai jogar no cabeçalho. Depois de selecionar um perfil, **Criar atalho** coloca um atalho com perfil fixo na Área de Trabalho. Os atalhos iniciam **GTA VI.exe** diretamente. Mantenha os dois executáveis na mesma pasta.
 
@@ -20,7 +20,7 @@ Em **Configurações**, **Monitor** e **Resolução de render** podem ser escolh
 
 **Desempenho** vale só para o motor nativo e para as sessões abertas por este launcher. **Equilibrado** usa 75% de carros e pedestres, 60% da distância de detalhes e liga o Reverse ReBAR, que guarda texturas na memória do PC antes de a da placa encher. **Máximo FPS** usa 50%, 40% e também desliga o ray tracing, o que escurece interiores. Enquanto um modo estiver escolhido, ele tem prioridade sobre essas opções no Clancy e no menu do jogo. A geração de quadros, o upscaler e as texturas continuam como estão no Clancy.
 
-No Clancy 3.1.12, o launcher define `CLANCY_NATIVE_RENDER_GPU_UPLOAD=1`, a menos que a variável já esteja no Clancy Launcher. Isso contorna o erro `0x887A0005` ao abrir o jogo em placas que o Clancy marcou para receber dados por cópias.
+Com um modo de desempenho escolhido, o launcher também define `CLANCY_NATIVE_RENDER_GPU_UPLOAD=1`, a menos que a variável já esteja no Clancy Launcher. Assim o jogo continua gravando direto na memória da placa, mesmo depois de o Clancy anotar uma queda grande de FPS e passar a usar cópias, que custam mais processador. No Clancy 3.1.12, a variável é sempre definida, porque nele o modo por cópias causa o erro `0x887A0005` ao abrir. O 3.1.13 corrige esse erro.
 
 ## Tempo de jogo, Discord e notícias
 
