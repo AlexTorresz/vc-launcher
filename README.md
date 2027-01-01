@@ -1,4 +1,4 @@
-# GTA VI Launcher · v1.5.0
+# GTA VI Launcher · v1.5.3
 
 Launcher não oficial para Windows x64. Abra **GTA VI Launcher.exe** e selecione quem vai jogar no cabeçalho. Depois de selecionar um perfil, **Criar atalho** coloca um atalho com perfil fixo na Área de Trabalho. Os atalhos iniciam **GTA VI.exe** diretamente. Mantenha os dois executáveis na mesma pasta.
 
@@ -17,6 +17,12 @@ O launcher consulta a prévia `--dry-run` do Clancy a cada sessão para importar
 Os dois motores do Clancy 3 são aceitos, conforme a opção **Motor** na aba **Início** do Clancy Launcher. No **Normal**, o jogo abre pelo `clancy.exe`. No **Nativo**, abre pelo `bin\native\clancy-game.exe`. O motor nativo precisa ser preparado pelo Clancy Launcher na primeira vez e após atualizações: clique em **Jogar** nele uma vez. O launcher avisa quando essa preparação estiver pendente. A versão do Clancy exibida é a do arquivo `VERSION` da instalação.
 
 Em **Configurações**, **Monitor** e **Resolução de render** podem ser escolhidos sem abrir o Clancy Launcher. As escolhas valem para todos os perfis e para os dois motores, só nas sessões abertas por este launcher, por meio de `CLANCY_MONITOR` e `CLANCY_RESOLUTION`. Enquanto uma resolução estiver definida aqui, ela tem prioridade sobre a do Clancy e a do menu do jogo. No motor nativo, um monitor escolhido no menu F1 do jogo prevalece sobre o daqui. **Usar a opção do Clancy** volta a seguir o Clancy Launcher, cujo `launcher.ini` nunca é alterado.
+
+**Desempenho** vale só para o motor nativo e para as sessões abertas por este launcher. **Equilibrado** usa 75% de carros e pedestres, 60% da distância de detalhes e liga o Reverse ReBAR, que guarda texturas na memória do PC antes de a da placa encher. **Máximo FPS** usa 50%, 40% e também desliga o ray tracing, o que escurece interiores. **Extremo** usa 25%, 30% e também desliga o ray tracing: as ruas ficam bem mais vazias e os detalhes aparecem mais perto. Enquanto um modo estiver escolhido, ele tem prioridade sobre essas opções no Clancy e no menu do jogo. A geração de quadros, o upscaler e as texturas continuam como estão no Clancy.
+
+Com um modo de desempenho escolhido, o launcher também define `CLANCY_NATIVE_RENDER_GPU_UPLOAD=1`, a menos que a variável já esteja no Clancy Launcher. Assim o jogo continua gravando direto na memória da placa, mesmo depois de o Clancy anotar uma queda grande de FPS e passar a usar cópias, que custam mais processador. No Clancy 3.1.12, a variável é sempre definida, porque nele o modo por cópias causa o erro `0x887A0005` ao abrir. O 3.1.13 corrige esse erro.
+
+**Dividir a iluminação entre dois núcleos** define `CLANCY_LIGHTING_PARTS=2` no motor nativo, com ou sem um modo de desempenho. A iluminação é a tarefa mais longa que o processador faz em cada quadro. O Clancy deixa essa divisão desligada por padrão, e o ganho ainda não foi medido. Desmarque a opção se o jogo fechar ou a luz piscar.
 
 ## Tempo de jogo, Discord e notícias
 

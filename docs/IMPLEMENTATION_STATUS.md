@@ -1,5 +1,8 @@
-# Estado da v1.5.0
+# Estado da v1.5.3
 
+- O modo **Desempenho** alivia o processador e a memória da placa no motor nativo. Ele também mantém a gravação direta na memória da placa.
+- O modo **Extremo** e a opção experimental de dividir a iluminação entre dois núcleos reduzem mais o trabalho do processador por quadro. O efeito dos dois ainda não foi medido no jogo.
+- O código do Clancy 3.1.19 mantém o formato da prévia, a preparação do motor nativo e os valores usados pelos modos de desempenho. Uma sessão com o 3.1.19 ainda não foi testada. O 3.1.12 recebe o contorno do erro `0x887A0005` ao abrir. Quando o jogo não abre, a mensagem mostra o motivo gravado no log.
 - A prévia dos motores Nativo e Normal do Clancy 3 é reconhecida, e o jogo abre no motor escolhido no Clancy Launcher. O formato das versões anteriores, sem escolha de motor, continua aceito.
 - No motor nativo, o launcher confere a preparação antes de abrir, acompanha o jogo quando ele se reabre pelo menu F1 e bloqueia backups e restaurações enquanto `clancy-game.exe` estiver aberto.
 - Monitor e resolução de render podem ser definidos nas configurações e têm prioridade sobre as opções do Clancy, sem alterar o `launcher.ini`.

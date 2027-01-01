@@ -16,6 +16,8 @@ public sealed record Settings
     public string Console { get; init; } = "series-s";
     public string Monitor { get; init; } = "";
     public string Resolution { get; init; } = "";
+    public string Performance { get; init; } = "";
+    public bool SplitLighting { get; init; }
     public string ExistingData { get; init; } = "";
     public string Cache { get; init; } = "";
     public string DriveFolder { get; init; } = "";
@@ -92,6 +94,7 @@ public sealed class Store(string home, string? localRoot = null)
     {
         if (settings.Version != 1 || settings.Console is not ("series-s" or "series-x") ||
             !Displays.IsValidMonitor(settings.Monitor) || !Displays.IsValidResolution(settings.Resolution) ||
+            !Performance.IsValid(settings.Performance) ||
             settings.Players is null || settings.Players.Any(p => p is null || p.Id == Guid.Empty ||
                 string.IsNullOrWhiteSpace(p.Name) || p.Name.Length > 48 || p.RestoredVersion == Guid.Empty || p.Avatar < 1) ||
             settings.Players.Select(p => p.Id).Distinct().Count() != settings.Players.Count ||

@@ -25,6 +25,13 @@
         </Grid>
         <TextBlock Text="Valem para todos os perfis nas sessões abertas por este launcher e têm prioridade sobre o Clancy Launcher."
                    Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="0,4,0,16"/>
+        <Label Content="Desempenho (motor nativo)" Target="{Binding ElementName=PerformanceChoice}"/>
+        <ComboBox x:Name="PerformanceChoice" SelectedValuePath="Tag"/>
+        <TextBlock Text="Reduz a distância de detalhes, os carros e os pedestres, e guarda texturas na RAM antes de a placa encher. O Máximo FPS e o Extremo desligam o ray tracing e deixam interiores mais escuros."
+                   Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="0,4,0,12"/>
+        <CheckBox x:Name="SplitLighting" Content="Dividir a iluminação entre dois núcleos (experimental)" Margin="0,0,0,6"/>
+        <TextBlock Text="Pode ajudar quando o processador limita o FPS. Desmarque se o jogo fechar ou a luz piscar."
+                   Style="{StaticResource MetaText}" TextWrapping="Wrap" Margin="0,0,0,16"/>
         <Label Content="Pasta do Clancy" Target="{Binding ElementName=ClancyPath}"/>
         <DockPanel Margin="0,0,0,12">
           <Button DockPanel.Dock="Right" Content="Procurar" Style="{StaticResource DialogButton}"
