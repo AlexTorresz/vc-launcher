@@ -17,6 +17,7 @@ public sealed record Settings
     public string Monitor { get; init; } = "";
     public string Resolution { get; init; } = "";
     public string Performance { get; init; } = "";
+    public bool SplitLighting { get; init; }
     public string ExistingData { get; init; } = "";
     public string Cache { get; init; } = "";
     public string DriveFolder { get; init; } = "";

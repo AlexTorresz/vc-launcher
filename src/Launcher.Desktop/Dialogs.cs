@@ -44,7 +44,9 @@ public partial class SettingsWindow : Window
         AddChoice(PerformanceChoice, "", "Usar as opções do Clancy");
         AddChoice(PerformanceChoice, Performance.Balanced, "Equilibrado (mantém o ray tracing)");
         AddChoice(PerformanceChoice, Performance.Maximum, "Máximo FPS (sem ray tracing)");
+        AddChoice(PerformanceChoice, Performance.Extreme, "Extremo (ruas mais vazias, sem ray tracing)");
         PerformanceChoice.SelectedValue = settings.Performance;
+        SplitLighting.IsChecked = settings.SplitLighting;
         ShareDiscord.IsChecked = settings.DiscordPresence;
         ClancyPath.TextChanged += (_, _) =>
         {
@@ -197,7 +199,7 @@ public partial class SettingsWindow : Window
     private Settings SelectedDisplay(Settings current) => current with
     {
         Monitor = (string)MonitorChoice.SelectedValue, Resolution = (string)ResolutionChoice.SelectedValue,
-        Performance = (string)PerformanceChoice.SelectedValue
+        Performance = (string)PerformanceChoice.SelectedValue, SplitLighting = SplitLighting.IsChecked == true
     };
 
     private static bool ValidExecutable(string path, string filename) =>

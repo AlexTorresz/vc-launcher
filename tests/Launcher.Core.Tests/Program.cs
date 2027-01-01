@@ -219,6 +219,13 @@ try
     Performance.Apply(tuned, settings with { Performance = Performance.Maximum }, "3.1.12");
     Check(tuned["CLANCY_CROWD_DENSITY"] == "50%" && tuned["CLANCY_RAY_TRACING"] == "off" && tuned["CLANCY_NATIVE_RENDER_GPU_UPLOAD"] == "1",
         "Modo máximo desliga o ray tracing e o Clancy 3.1.12 recebe o contorno");
+    Check(!tuned.ContainsKey("CLANCY_LIGHTING_PARTS"), "A iluminação fica inteira sem a opção experimental");
+    Performance.Apply(tuned, settings with { Performance = Performance.Extreme }, "3.1.19");
+    Check(tuned["CLANCY_CROWD_DENSITY"] == "25%" && tuned["CLANCY_TRAFFIC_DENSITY"] == "25%" && tuned["CLANCY_DRAW_DISTANCE"] == "30%" &&
+        tuned["CLANCY_RAY_TRACING"] == "off", "Modo extremo reduz mais a distância, os carros e os pedestres");
+    var split = new Dictionary<string, string?>();
+    Performance.Apply(split, settings with { SplitLighting = true }, "3.1.19");
+    Check(split.Count == 1 && split["CLANCY_LIGHTING_PARTS"] == "2", "Dividir a iluminação funciona sem modo de desempenho");
     var fixedVersion = new Dictionary<string, string?>();
     Performance.Apply(fixedVersion, settings, "3.1.13");
     Check(fixedVersion.Count == 0, "Clancy 3.1.13 sem modo de desempenho não recebe o contorno");
